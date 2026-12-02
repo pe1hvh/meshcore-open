@@ -180,9 +180,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get common_interval => 'Intervall';
 
   @override
-  String get scanner_title => 'MeshCore Open';
-
-  @override
   String get connectionChoiceUsbLabel => 'USB';
 
   @override
@@ -190,9 +187,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectionChoiceTcpLabel => 'TCP';
-
-  @override
-  String get tcpScreenTitle => 'Verbinden über TCP';
 
   @override
   String get tcpHostLabel => 'Endpunkt';
@@ -205,14 +199,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get tcpPortHint => '5000';
-
-  @override
-  String get tcpStatus_notConnected => 'Endpunkt eingeben und verbinden';
-
-  @override
-  String tcpStatus_connectingTo(String endpoint) {
-    return 'Verbindung zu $endpoint...';
-  }
 
   @override
   String get tcpErrorHostRequired => 'Ein Endpunkt ist erforderlich.';
@@ -234,9 +220,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get usbScreenTitle => 'Über USB verbinden';
-
-  @override
   String get usbScreenSubtitle =>
       'Wählen Sie ein erkanntes serielles Gerät aus und verbinden Sie es direkt mit Ihrem MeshCore-Knoten.';
 
@@ -250,6 +233,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get usbScreenEmptyState =>
       'Keine USB-Geräte gefunden. Schließen Sie eines an und aktualisieren Sie.';
+
+  @override
+  String get usbScreenEmptyStateAuto =>
+      'Keine USB-Geräte gefunden. Schließen Sie eines an, dann erscheint es hier.';
 
   @override
   String get usbErrorPermissionDenied =>
@@ -297,13 +284,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get usbFallbackDeviceName => 'Web-Serial-Gerät';
-
-  @override
-  String get usbStatus_notConnected => 'Wählen Sie ein USB-Gerät aus';
-
-  @override
-  String get usbStatus_connecting =>
-      'Verbindung zum USB-Gerät wird hergestellt...';
 
   @override
   String get usbStatus_searching => 'Suche nach USB-Geräten...';
@@ -406,8 +386,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settings_export => 'Exportieren';
 
   @override
-  String get settings_exportSubtitle =>
-      'Kontakte und Repeater als GPX exportieren';
+  String get settings_exportData => 'Daten exportieren';
+
+  @override
+  String get settings_exportSubtitle => 'Lesezeichen und Kontaktstandorte';
 
   @override
   String get backupRestore_title => 'Sichern & Wiederherstellen';
@@ -532,7 +514,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Entdeckte Kontakte und ihre gespeicherten Details';
 
   @override
-  String get backupRestore_bookmarks => 'Bookmarks';
+  String get backupRestore_bookmarks => 'Lesezeichen';
 
   @override
   String get backupRestore_channels => 'Kanäle';
@@ -559,9 +541,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Modelle nicht heruntergeladen';
 
   @override
-  String backupRestore_missingModelsMessage(String models) {
-    return 'Die wiederhergestellten Einstellungen wählen Modelle aus, die auf diesem Gerät nicht verfügbar sind:\n$models\n\nJetzt herunterladen?';
-  }
+  String get backupRestore_missingModelsMessage =>
+      'Die wiederhergestellten Einstellungen wählen Modelle aus, die auf diesem Gerät nicht verfügbar sind. Jetzt herunterladen?';
 
   @override
   String get backupRestore_downloadModels => 'Modelle herunterladen';
@@ -605,6 +586,47 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settings_nodeNameHint => 'Geben Sie den Knotennamen ein';
 
   @override
+  String get nodeName_info =>
+      'Jedes Byte Ihres Namens ist ein Byte weniger für Kanalnachrichten. Sonderzeichen wie Umlaute sowie Emojis können mehr als ein Byte belegen.';
+
+  @override
+  String get nodeName_messageLength => 'Nachrichtenlänge';
+
+  @override
+  String get nodeName_channelMessages => 'Kanalnachrichten';
+
+  @override
+  String get nodeName_channelMessagesSubtitle => 'Durch Ihren Namen verringert';
+
+  @override
+  String get nodeName_directMessages => 'Direktnachrichten';
+
+  @override
+  String get nodeName_directMessagesSubtitle => 'Unabhängig von Ihrem Namen';
+
+  @override
+  String nodeName_bytesAvailable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Bytes verfügbar',
+      one: '1 Byte verfügbar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String nodeName_bytesOver(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Bytes über dem Limit',
+      one: '1 Byte über dem Limit',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settings_nodeNameUpdated => 'Name aktualisiert';
 
   @override
@@ -613,6 +635,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settings_radioSettingsSubtitle =>
       'Frequenz, Leistung, Spreading-Faktor';
+
+  @override
+  String get settings_unsavedChangesMessage =>
+      'Es gibt Änderungen, die nicht auf dem Funkgerät gespeichert wurden.';
 
   @override
   String get settings_radioSettingsUpdated => 'Funkparameter aktualisiert';
@@ -713,6 +739,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settings_locationSubtitle => 'GPS-Koordinaten';
 
   @override
+  String get location_coordinates => 'Koordinaten';
+
+  @override
+  String get location_coordinatesDescription =>
+      'Die Position Ihres Knotens. Sie wird auf der Karte angezeigt, beim Teilen Ihres Standorts verwendet und in Ankündigungen gesendet, wenn „Standort in Ankündigung“ aktiviert ist (Datenschutzeinstellungen).';
+
+  @override
+  String get location_pickOnMap => 'Auf Karte wählen';
+
+  @override
+  String get locationPicker_hint =>
+      'Verschieben Sie die Karte oder tippen Sie, um den Pin zu setzen.';
+
+  @override
+  String get locationPicker_useLocation => 'Diesen Standort verwenden';
+
+  @override
   String get settings_locationUpdated =>
       'Standort und GPS-Einstellungen aktualisiert';
 
@@ -728,10 +771,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settings_locationGPSEnableSubtitle =>
-      'Ermöglicht GPS, den Standort automatisch zu aktualisieren.';
+      'Hält den Standort über das GPS des Funkgeräts aktuell.';
 
   @override
-  String get settings_locationIntervalSec => 'GPS-Intervall (Sekunden)';
+  String get settings_locationIntervalSec =>
+      'Aktualisierungsintervall (Sekunden)';
+
+  @override
+  String get settings_locationIntervalHelper => '60 bis 86399 Sekunden';
 
   @override
   String get settings_locationIntervalInvalid =>
@@ -772,7 +819,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settings_privacySubtitle =>
-      'Steuern Sie, welche Informationen freigegeben werden.';
+      'Steuern Sie, welche Informationen freigegeben werden';
 
   @override
   String get settings_privacySettingsDescription =>
@@ -798,7 +845,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settings_telemetryPerContactHint =>
-      'Um einen Kontakt zuzulassen, öffnen Sie den zugehörigen Chat und wählen Sie im Menü Kontakteinstellungen aus.';
+      'Um einen bestimmten Kontakt zuzulassen, öffnen Sie den zugehörigen Chat und wählen Sie im Menü Kontakteinstellungen aus.';
 
   @override
   String get settings_advertLocation => 'Standort in Ankündigung';
@@ -820,7 +867,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settings_multiAckSubtitle =>
-      'Zusätzliche ACKs für eine bessere Zustellung senden; erhöht die Sendezeit';
+      'Sendet 2 Bestätigungen (ACKs) statt 1, wenn die Bestätigung über einen direkten Pfad zurückgeht. Zuverlässiger, verbraucht aber mehr Sendezeit.';
 
   @override
   String get settings_telemetryModeUpdated => 'Telemetriemodus aktualisiert';
@@ -833,7 +880,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settings_deleteAllPathsSubtitle =>
-      'Alle Pfaddaten aus den Kontakten entfernen.';
+      'Pfadverlauf der App für alle Kontakte löschen';
+
+  @override
+  String get settings_allPathsDeleted => 'Pfade gelöscht';
+
+  @override
+  String get settings_contactsRefreshed => 'Kontakte aktualisiert';
+
+  @override
+  String get settings_rebootSent =>
+      'Neustart gesendet. Das Funkgerät trennt die Verbindung.';
 
   @override
   String get settings_sendAdvertisement => 'Ankündigung senden';
@@ -852,7 +909,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Geräteuhr auf die Zeit des Telefons setzen';
 
   @override
-  String get settings_timeSynchronized => 'Zeit synchronisiert';
+  String get settings_timeSent => 'Zeit an das Funkgerät gesendet';
+
+  @override
+  String get settings_radioNoReply => 'Keine Antwort vom Funkgerät';
 
   @override
   String get settings_refreshContacts => 'Kontakte aktualisieren';
@@ -892,12 +952,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settings_about => 'Über';
 
   @override
-  String settings_aboutVersion(String version) {
-    return 'MeshCore Open v$version';
-  }
+  String get settings_aboutTheApp => 'Über die App';
 
   @override
-  String get settings_aboutLegalese => '2026 MeshCore Open-Source-Projekt';
+  String settings_aboutLegalese(String year) {
+    return '$year MeshCore Open-Source-Projekt';
+  }
 
   @override
   String get settings_aboutDescription =>
@@ -906,6 +966,24 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settings_aboutOpenMeteoAttribution =>
       'LOS-Höhendaten: Open-Meteo (CC BY 4.0)';
+
+  @override
+  String get about_project => 'Projekt';
+
+  @override
+  String get about_sourceCode => 'Quellcode';
+
+  @override
+  String get about_license => 'Lizenz';
+
+  @override
+  String get about_openSourceLicenses => 'Open-Source-Lizenzen';
+
+  @override
+  String get about_credits => 'Danksagungen';
+
+  @override
+  String get about_contributors => 'Mitwirkende';
 
   @override
   String get settings_infoName => 'Name';
@@ -941,20 +1019,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settings_presets => 'Voreinstellungen';
 
   @override
-  String get settings_presetCustom => 'Benutzerdefiniert';
+  String get settings_radioParameters => 'Parameter';
 
   @override
-  String get settings_radioMatchWarning =>
-      'Alle Knoten, mit denen Sie kommunizieren, müssen dieselbe Frequenz, Bandbreite und SF verwenden. Die Coderate (CR) darf abweichen.';
+  String get settings_presetCustom => 'Benutzerdefiniert';
 
   @override
   String get settings_frequency => 'Frequenz (MHz)';
 
   @override
-  String get settings_frequencyHelper => '300,0 - 2500,0';
+  String get settings_frequencyHelper => '150,0 - 2500,0 MHz';
 
   @override
-  String get settings_frequencyInvalid => 'Ungültige Frequenz (300-2500 MHz)';
+  String get settings_frequencyInvalid => 'Ungültige Frequenz (150-2500 MHz)';
 
   @override
   String get settings_bandwidth => 'Bandbreite';
@@ -977,16 +1054,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settings_txPowerInvalid => 'Ungültige Sendeleistung (0-22 dBm)';
 
   @override
-  String get settings_clientRepeat => 'Weiterleitung ohne Netzstrom';
+  String get settings_clientRepeat => 'Off-Grid-Weiterleitungsmodus';
+
+  @override
+  String get settings_clientRepeatDescription =>
+      'Erlaubt diesem Gerät, Pakete weiterzuleiten. Gedacht für Orte ohne Repeater-Abdeckung.\n\nDieser Modus nutzt nur eine begrenzte Auswahl an Frequenzen. Ist er AN, verlieren Sie wahrscheinlich die Verbindung zum übrigen Mesh. Alle Knoten, mit denen Sie kommunizieren, müssen dieselbe Frequenz, Bandbreite und denselben Spreading-Faktor (SF) verwenden. Nur die Kodierungsrate (CR) darf abweichen.';
+
+  @override
+  String get settings_clientRepeatSwitch => 'Weiterleitungsmodus';
+
+  @override
+  String get settings_clientRepeatNote =>
+      'Hinweis: Schalten Sie ihn AUS, wird die vorherige Frequenz wiederhergestellt. Prüfen Sie Voreinstellungen/Parameter, falls Sie danach keine Verbindung zum Mesh bekommen.';
 
   @override
   String settings_clientRepeatFrequencyNote(String freq) {
     return 'Frequenz für die Weiterleitung ohne Netzstrom auf $freq MHz gesetzt';
   }
-
-  @override
-  String get settings_clientRepeatSubtitle =>
-      'Dieses Gerät kann Mesh-Pakete für andere weiterleiten';
 
   @override
   String get settings_clientRepeatFreqWarning =>
@@ -1323,7 +1407,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settings_pathHashModeHelper =>
-      'Größe der einzelnen Knoten-ID, die im Pfad der von diesem Funkgerät gesendeten Flood-Pakete aufgezeichnet wird: 1 Byte (256 IDs, bis zu 64 Hops), 2 Bytes (65.000 IDs, bis zu 32 Hops), 3 Bytes (16 Millionen IDs, bis zu 21 Hops). Größere IDs verringern Kollisionen, aber Repeater mit einer Firmware älter als v1.14 verwerfen Pakete mit 2- oder 3-Byte-IDs.';
+      'Größe der ID jedes Knotens, die im Pfad der von diesem Funkgerät gesendeten Flood-Pakete eingetragen wird:\n\n- 1 Byte: 256 eindeutige IDs, bis zu 64 Hops. \"ab\".\n- 2 Bytes: 65.000 eindeutige IDs, bis zu 32 Hops. \"ab12\".\n- 3 Bytes: 16 Millionen eindeutige IDs, bis zu 21 Hops. \"ab12cd\".\n\nGrößere IDs verringern Kollisionen, aber Repeater mit Firmware älter als v1.14 verwerfen Pakete mit 2- und 3-Byte-IDs.';
 
   @override
   String settings_requiresFirmware(String version) {
@@ -1383,6 +1467,13 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get appSettings_regionOnHopsLineSubtitle =>
       'Die Region einer Kanalnachricht in derselben Zeile wie die Hop-Anzahl anzeigen statt darunter.';
+
+  @override
+  String get appSettings_showCompressionIndicator => 'Kompressionsanzeige';
+
+  @override
+  String get appSettings_showCompressionIndicatorSubtitle =>
+      'Symbol bei mit SMAZ komprimierten Nachrichten anzeigen.';
 
   @override
   String get appSettings_notifications => 'Benachrichtigungen';
@@ -1445,11 +1536,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get appSettings_clearPathOnMaxRetrySubtitle =>
-      'Kontaktpfade nach 5 fehlgeschlagenen Sendeversuchen zurücksetzen';
+      'Gespeicherten Kontaktpfad zurücksetzen, wenn alle Sendeversuche fehlschlagen';
 
   @override
   String get appSettings_pathsWillBeCleared =>
-      'Pfade werden nach 5 fehlgeschlagenen Wiederholungen gelöscht.';
+      'Pfade werden gelöscht, wenn alle Sendeversuche fehlschlagen';
 
   @override
   String get appSettings_pathsWillNotBeCleared =>
@@ -1460,7 +1551,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get appSettings_autoRouteRotationSubtitle =>
-      'Zwischen den besten Pfaden und dem Flood-Modus wechseln';
+      'Bei jedem direkten Versuch eine andere bekannte Route nutzen. Die späteren Versuche sind Flood. Aus behält den aktuellen Pfad des Kontakts.';
 
   @override
   String get appSettings_autoRouteRotationEnabled =>
@@ -1477,6 +1568,63 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get appSettings_maxMessageRetriesSubtitle =>
       'Anzahl der Versuche, eine Nachricht erneut zu senden, bevor sie als fehlgeschlagen markiert wird.';
+
+  @override
+  String appSettings_directRetries(int count) {
+    return 'Direkte Versuche: $count';
+  }
+
+  @override
+  String get appSettings_directRetriesSubtitle =>
+      'Wie oft eine bekannte Route versucht wird. Auch verfügbar, wenn die automatische Routenrotation aus ist.';
+
+  @override
+  String appSettings_floodRetries(int count) {
+    return 'Flood-Versuche: $count';
+  }
+
+  @override
+  String get appSettings_floodRetriesSubtitle =>
+      'Wie oft geflutet wird. Flood verbraucht mehr Sendezeit. Bei eingeschalteter Rotation folgen diese auf die direkten Versuche.';
+
+  @override
+  String appSettings_loginAttempts(int count) {
+    return 'Anmeldeversuche: $count';
+  }
+
+  @override
+  String get appSettings_loginAttemptsSubtitle =>
+      'Wie oft die Anmeldung an einem Repeater oder Room-Server versucht wird, bevor abgebrochen wird.';
+
+  @override
+  String get appSettings_repeatersAndRooms => 'Repeater und Räume';
+
+  @override
+  String get appSettings_clockSyncAfterLogin =>
+      'Repeater-Uhr bei Anmeldung synchronisieren';
+
+  @override
+  String get appSettings_clockSyncAfterLoginSubtitle =>
+      'Nach einer erfolgreichen Repeater-Anmeldung wird clock sync gesendet. Jeder Repeater kann weiter Standard, An oder Aus wählen.';
+
+  @override
+  String get appSettings_loginPasswordAutofocus => 'Passwortfeld fokussieren';
+
+  @override
+  String get appSettings_loginPasswordAutofocusSubtitle =>
+      'Beim Öffnen einer Repeater- oder Raum-Anmeldung steht der Cursor im leeren Passwortfeld. Aus lässt den Dialog sichtbar, bis du das Feld antippst.';
+
+  @override
+  String get appSettings_resetRepeaterRoomSettings =>
+      'Repeater- und Raum-Einstellungen zurücksetzen';
+
+  @override
+  String get appSettings_resetRepeaterRoomSettingsSubtitle =>
+      'Stellt die Einstellungen in diesem Abschnitt wieder her. Gespeicherte Wahl bei einzelnen Repeatern bleibt.';
+
+  @override
+  String get appSettings_repeaterRoomSettingsReset =>
+      'Repeater- und Raum-Einstellungen zurückgesetzt';
 
   @override
   String get appSettings_ipfsImageLinks => 'IPFS-Anbieter-Konfiguration';
@@ -1836,7 +1984,28 @@ class AppLocalizationsDe extends AppLocalizations {
   String get contacts_noMembers => 'Keine Mitglieder';
 
   @override
+  String contacts_groupCurrentMembers(int count) {
+    return 'Aktuelle Mitglieder ($count)';
+  }
+
+  @override
+  String get contacts_groupAddContacts => 'Kontakte hinzufügen';
+
+  @override
+  String contacts_groupRemoveMember(String name) {
+    return '$name aus der Gruppe entfernen';
+  }
+
+  @override
+  String contacts_groupAddMember(String name) {
+    return '$name zur Gruppe hinzufügen';
+  }
+
+  @override
   String get contacts_lastSeenNow => 'gerade eben';
+
+  @override
+  String get contacts_lastSeenNever => 'noch nicht gehört';
 
   @override
   String contacts_lastSeenMinsAgo(int minutes) {
@@ -2019,16 +2188,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String channels_editChannelTitle(int index) {
     return 'Kanal $index bearbeiten';
   }
-
-  @override
-  String get channels_smazCompression => 'SMAZ-Komprimierung';
-
-  @override
-  String get channels_cyr2latCompression => 'Cyr2Lat-Komprimierung';
-
-  @override
-  String get channels_cyr2latCompressionDscr =>
-      'Ersetzt beim Senden einige kyrillische Zeichen durch lateinische Zeichen.';
 
   @override
   String get channels_cyr2latSettingsHeading => 'Cyr2Lat-Einstellungen';
@@ -2288,28 +2447,43 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chat_messageDeleted => 'Nachricht gelöscht';
 
   @override
-  String get chat_bookmark => 'Bookmark';
+  String get chat_bookmark => 'Lesezeichen';
 
   @override
-  String get chat_removeBookmark => 'Remove bookmark';
+  String get chat_removeBookmark => 'Lesezeichen entfernen';
 
   @override
-  String get chat_showBookmarks => 'Show bookmarks';
+  String get chat_showBookmarks => 'Lesezeichen anzeigen';
 
   @override
-  String get bookmarks_title => 'Bookmarks';
+  String get bookmarks_title => 'Lesezeichen';
 
   @override
-  String get bookmarks_empty => 'No bookmarked messages';
+  String get bookmarks_empty => 'Keine Nachrichten mit Lesezeichen';
 
   @override
-  String get bookmarks_channel => 'Channel';
+  String get bookmarks_channel => 'Kanal';
 
   @override
-  String get bookmarks_contact => 'Contact';
+  String get bookmarks_contact => 'Kontakt';
 
   @override
-  String get bookmarks_remove => 'Remove bookmark';
+  String get bookmarks_remove => 'Lesezeichen entfernen';
+
+  @override
+  String get bookmarks_removeConfirmTitle => 'Remove Bookmark';
+
+  @override
+  String get bookmarks_removeConfirmMessage =>
+      'Remove this message from your bookmarks?';
+
+  @override
+  String get bookmarks_removeSelectedConfirmTitle => 'Remove Bookmarks';
+
+  @override
+  String bookmarks_removeSelectedConfirmMessage(int count) {
+    return 'Remove $count messages from your bookmarks?';
+  }
 
   @override
   String get chat_selectMessages => 'Nachrichten auswählen';
@@ -2449,6 +2623,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chat_reply => 'Antworten';
+
+  @override
+  String get chat_resend => 'Erneut senden';
+
+  @override
+  String get chat_resendSelectedTitle => 'Resend messages?';
+
+  @override
+  String chat_resendSelectedConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Resend $count selected outgoing messages to this contact?',
+      one: 'Resend 1 selected outgoing message to this contact?',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get chat_addReaction => 'Reaktion hinzufügen';
@@ -2717,8 +2908,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pathEditor_hexLabel => 'Hex-Präfixe';
 
   @override
-  String get pathEditor_hexHelper =>
-      'Zwei Hex-Zeichen pro Sprung, durch Kommas getrennt';
+  String pathEditor_hexHelper(int count) {
+    return '$count Hex-Zeichen pro Sprung, durch Kommas getrennt';
+  }
 
   @override
   String pathEditor_invalidTokens(String tokens) {
@@ -2758,10 +2950,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chat_publicKey => 'Öffentlicher Schlüssel';
-
-  @override
-  String get chat_compressOutgoingMessages =>
-      'Komprimieren ausgehender Nachrichten';
 
   @override
   String get chat_floodForced => 'Flood (erzwungen)';
@@ -3510,7 +3698,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get repeater_clockSyncAfterLoginSubtitle =>
-      'Automatisch \"Uhrzeit-Synchronisierung\" nach erfolgreicher Anmeldung senden.';
+      'Standard folgt Repeater und Räume in den App-Einstellungen. An und Aus gelten nur für diesen Repeater.';
+
+  @override
+  String get repeater_clockSyncDefault => 'Standard';
+
+  @override
+  String get repeater_clockSyncOn => 'An';
+
+  @override
+  String get repeater_clockSyncOff => 'Aus';
 
   @override
   String get repeater_statusTitle => 'Repeater-Status';
@@ -3850,7 +4047,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Feinabstimmung für erfahrene Betreiber';
 
   @override
-  String get repeater_pathHashMode => 'Hash-Modus für Pfade';
+  String get repeater_pathHashMode => 'ID-Hash-Größe';
 
   @override
   String get repeater_pathHashModeHelper =>
@@ -5632,39 +5829,37 @@ class AppLocalizationsDe extends AppLocalizations {
       'MeshCore Open wird nicht ausgeführt. Öffnen Sie die App und senden Sie Ihre Antwort erneut.';
 
   @override
-  String get settings_exportBookmarks => 'Export bookmarks to Markdown';
+  String get export_messagesTitle => 'Nachrichten';
 
   @override
-  String get settings_exportBookmarksSubtitle =>
-      'Share or save bookmarked messages as a Markdown file.';
+  String get export_messagesDescription =>
+      'Nachrichten mit Lesezeichen, als Markdown-Datei gespeichert.';
 
   @override
-  String get settings_exportBookmarksSuccess => 'Bookmarks exported.';
+  String get export_locationsTitle => 'Kontaktstandorte';
 
   @override
-  String get settings_exportBookmarksNoBookmarks => 'No bookmarks to export.';
+  String get export_locationsDescription =>
+      'Kontakte mit bekanntem Standort, als GPX-Datei für Karten-Apps gespeichert.';
 
   @override
-  String get settings_gpxExportRepeaters =>
-      'Repeater und Raumserver als GPX exportieren';
+  String get settings_exportBookmarks => 'Lesezeichen';
 
   @override
-  String get settings_gpxExportRepeatersSubtitle =>
-      'Exportiert Repeater und Raumserver mit einem Standort in eine GPX-Datei.';
+  String get settings_exportBookmarksSuccess => 'Lesezeichen exportiert.';
 
   @override
-  String get settings_gpxExportContacts => 'Kontakte als GPX exportieren';
+  String get settings_exportBookmarksNoBookmarks =>
+      'Keine Lesezeichen zum Exportieren.';
 
   @override
-  String get settings_gpxExportContactsSubtitle =>
-      'Exportiert Kontakte mit einem Ort in eine GPX-Datei.';
+  String get settings_gpxExportRepeaters => 'Repeater und Räume';
 
   @override
-  String get settings_gpxExportAll => 'Alle Knoten als GPX exportieren';
+  String get settings_gpxExportContacts => 'Benutzer / Companions';
 
   @override
-  String get settings_gpxExportAllSubtitle =>
-      'Exportiert alle Knoten mit einem Standort in eine GPX-Datei.';
+  String get settings_gpxExportAll => 'Alle Kontakte';
 
   @override
   String get settings_gpxExportSuccess => 'GPX-Datei erfolgreich exportiert.';
@@ -5719,59 +5914,60 @@ class AppLocalizationsDe extends AppLocalizations {
   String get contactsSettings_title => 'Kontakteinstellungen';
 
   @override
-  String get contactsSettings_autoAddTitle => 'Automatische Erkennung';
+  String get contactsSettings_autoAddTitle => 'Kontakte automatisch hinzufügen';
 
   @override
-  String get contactsSettings_otherTitle =>
-      'Weitere Einstellungen zu Kontakten';
+  String get contactsSettings_autoAddDescription =>
+      'Neu gehörte Knoten dieser Typen zu den Kontakten des Funkgeräts hinzufügen. Andere können später unter „Entdeckte Kontakte“ hinzugefügt werden.';
 
   @override
-  String get contactsSettings_autoAddUsersTitle =>
-      'Automatische Hinzufügung von Benutzern';
+  String get contactsSettings_otherTitle => 'Kontaktlistenlimits';
 
   @override
-  String get contactsSettings_autoAddUsersSubtitle =>
-      'Ermöglichen Sie dem Begleiter, automatisch entdeckte Benutzer hinzuzufügen';
+  String get contactsSettings_autoAddUsersTitle => 'Benutzer';
 
   @override
-  String get contactsSettings_autoAddRepeatersTitle =>
-      'Automatisch Repeater hinzufügen';
+  String get contactsSettings_autoAddRepeatersTitle => 'Repeater';
 
   @override
-  String get contactsSettings_autoAddRepeatersSubtitle =>
-      'Ermöglichen Sie dem Begleiter, automatisch entdeckte Repeater hinzuzufügen.';
+  String get contactsSettings_autoAddRoomServersTitle => 'Raumserver';
 
   @override
-  String get contactsSettings_autoAddRoomServersTitle =>
-      'Automatisch Raumservers hinzufügen';
+  String get contactsSettings_autoAddSensorsTitle => 'Sensoren';
 
   @override
-  String get contactsSettings_autoAddRoomServersSubtitle =>
-      'Ermöglichen Sie dem Begleiter, entdeckte Raumserver automatisch hinzuzufügen';
-
-  @override
-  String get contactsSettings_autoAddSensorsTitle =>
-      'Automatisch Sensoren hinzufügen';
-
-  @override
-  String get contactsSettings_autoAddSensorsSubtitle =>
-      'Ermöglichen Sie dem Begleiter, automatisch entdeckte Sensoren hinzuzufügen';
-
-  @override
-  String get contactsSettings_overwriteOldestTitle =>
-      'Überschreiben des Ältesten';
+  String get contactsSettings_overwriteOldestTitle => 'Ältesten überschreiben';
 
   @override
   String get contactsSettings_overwriteOldestSubtitle =>
-      'Wenn die Kontaktliste voll ist, wird der älteste nicht favorisierte Kontakt ersetzt.';
+      'Wenn die Kontaktliste des Funkgeräts voll ist, den ältesten Kontakt ersetzen, der kein Favorit ist.';
+
+  @override
+  String get contactsSettings_hopLimit => 'Sprunglimit';
+
+  @override
+  String contactsSettings_hopLimitOption(int hops) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hops,
+      locale: localeName,
+      other: '$hops',
+      one: '1 (nur direkt)',
+      zero: 'Kein Limit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsSettings_hopLimitSubtitle =>
+      'Das Funkgerät fügt nur Kontakte mit weniger Sprüngen als diesem Wert automatisch hinzu. Unter „Entdeckte Kontakte“ werden trotzdem alle gespeichert.';
 
   @override
   String get contactsSettings_evictDiscoveredContactsTitle =>
-      'Liste entdeckter Kontakte kürzen';
+      'Entdeckte Kontakte begrenzen';
 
   @override
   String contactsSettings_evictDiscoveredContactsSubtitle(int limit) {
-    return 'Wenn aktiviert, wird die Liste der entdeckten Kontakte auf $limit Kontakte begrenzt.';
+    return 'Die App begrenzt die Liste „Entdeckte Kontakte“ auf $limit Einträge. Ist das Limit erreicht, werden ältere Kontakte entfernt. Deaktivieren, um das Limit aufzuheben.';
   }
 
   @override
@@ -6308,11 +6504,11 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'repeated $count times',
-      one: 'repeated once',
-      zero: 'no repeater heard',
+      other: '$count-mal wiederholt',
+      one: 'einmal wiederholt',
+      zero: 'kein Repeater gehört',
     );
-    return 'Packet $number: $_temp0';
+    return 'Paket $number: $_temp0';
   }
 
   @override
@@ -6320,22 +6516,22 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'repeated $count times',
-      one: 'repeated once',
-      zero: 'no repeater heard',
+      other: '$count-mal wiederholt',
+      one: 'einmal wiederholt',
+      zero: 'kein Repeater gehört',
     );
-    return 'Recovery packet: $_temp0';
+    return 'Wiederherstellungspaket: $_temp0';
   }
 
   @override
-  String get imageSend_preparingPreview => 'Preparing preview…';
+  String get imageSend_preparingPreview => 'Vorschau wird vorbereitet…';
 
   @override
-  String get imageSend_tryAnother => 'Try another version';
+  String get imageSend_tryAnother => 'Andere Version versuchen';
 
   @override
   String get imageSend_versionsHint =>
-      'Each version is reconstructed a little differently. Pick the one that looks most like your photo.';
+      'Jede Version wird etwas anders rekonstruiert. Wählen Sie die, die Ihrem Foto am ähnlichsten sieht.';
 
   @override
   String imageSend_versionLabel(int number) {
@@ -6347,8 +6543,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count packets',
-      one: '1 packet',
+      other: '$count Pakete',
+      one: '1 Paket',
     );
     return '$_temp0';
   }
@@ -7052,15 +7248,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get appSettings_resetRoutingToDefault =>
-      'Routing-Algorithmus auf Standard zurücksetzen';
+      'Routing-Einstellungen auf Standard zurücksetzen';
 
   @override
   String get appSettings_resetRoutingToDefaultSubtitle =>
-      'Routing-Algorithmus-Einstellungen auf Werkseinstellungen zurücksetzen';
+      'Die Routing-Einstellungen in diesem Abschnitt auf die Standardwerte zurücksetzen';
 
   @override
   String get appSettings_routingResetToDefault =>
-      'Routing-Algorithmus-Einstellungen auf Standard zurückgesetzt';
+      'Routing-Einstellungen auf Standard zurückgesetzt';
 
   @override
   String get appSettings_imageMessagesSection => 'Bildnachrichten';
@@ -7167,9 +7363,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String community_shortId(String id) {
     return 'ID: $id…';
   }
-
-  @override
-  String get tcpSectionTitle => 'TCP / IP';
 
   @override
   String get tcpConnectedToHeader => 'Verbunden mit';
@@ -7694,4 +7887,547 @@ class AppLocalizationsDe extends AppLocalizations {
   String bbs_progressResuming(int received) {
     return 'Poor connection, continuing from $received messages…';
   }
+
+  @override
+  String get modelDownload_notDownloaded => 'Nicht heruntergeladen';
+
+  @override
+  String get modelDownload_downloading => 'Wird heruntergeladen';
+
+  @override
+  String get modelDownload_active => 'Aktiv';
+
+  @override
+  String get modelDownload_failed => 'Download fehlgeschlagen';
+
+  @override
+  String get modelDownload_incomplete => 'Unvollständig';
+
+  @override
+  String get modelDownload_verifying => 'Download wird geprüft';
+
+  @override
+  String get modelDownload_useModel => 'Dieses Modell verwenden';
+
+  @override
+  String modelDownload_removeFailed(String error) {
+    return 'Das Modell konnte nicht entfernt werden: $error';
+  }
+
+  @override
+  String modelDownload_progress(String current, String total, String percent) {
+    return '$current / $total MB ($percent%)';
+  }
+
+  @override
+  String get chatCompression_title => 'Kompression';
+
+  @override
+  String chatCompression_label(String mode) {
+    return 'Kompression: $mode';
+  }
+
+  @override
+  String get chatCompression_off => 'Aus';
+
+  @override
+  String get chatCompression_smaz => 'SMAZ';
+
+  @override
+  String get chatCompression_cyr2lat => 'Cyr2Lat';
+
+  @override
+  String get chatCompression_sheetSubtitle =>
+      'Gilt für Nachrichten, die Sie in diesem Chat senden. Auf diesem Telefon gespeichert.';
+
+  @override
+  String get chatCompression_offDescription =>
+      'Keine Kompression. Ihr Text wird genau so gesendet, wie er eingegeben wurde. Jede App kann ihn lesen. Spart keine Bytes.';
+
+  @override
+  String get chatCompression_smazDescription =>
+      'Verlustfreie Kompression für kurzen Text. Die App des Empfängers muss SMAZ unterstützen; andere Apps zeigen unlesbaren Text wie „s:…“. Wird nur verwendet, wenn die Nachricht dadurch kleiner wird, daher wird nicht jede Nachricht komprimiert.';
+
+  @override
+  String get chatCompression_cyr2latDescription =>
+      'Nicht verlustfrei. Ersetzt einige kyrillische Buchstaben durch ähnlich aussehende lateinische (А→A, З→3), um Bytes zu sparen. In jeder App ohne Dekodierung lesbar, aber die genauen Zeichen ändern sich, auch bei Ihren hier gesendeten Nachrichten. Kopieren, Suche und technischer Text können betroffen sein. Das Ergebnis hängt vom gewählten Profil ab.';
+
+  @override
+  String get chatCompression_profile => 'Cyr2Lat-Profil';
+
+  @override
+  String get chatCompression_noStorageId =>
+      'Die Kompression kann erst geändert werden, wenn dieser Kanal vom Funkgerät synchronisiert wurde.';
+
+  @override
+  String get chatCompression_saveFailed =>
+      'Die Kompressionseinstellung konnte nicht gespeichert werden. Die gespeicherte Einstellung wird angezeigt.';
+
+  @override
+  String get messageMeta_smazCompressed => 'SMAZ-komprimiert';
+
+  @override
+  String get addContact_title => 'Kontakt hinzufügen';
+
+  @override
+  String get addContact_infoBanner =>
+      'Wenn Sie den öffentlichen Schlüssel einer Person kennen, die Sie kontaktieren möchten, können Sie sie manuell hinzufügen, ohne auf ihren Advert zu warten.';
+
+  @override
+  String get addContact_contactType => 'Kontakttyp';
+
+  @override
+  String get addContact_name => 'Name';
+
+  @override
+  String get addContact_nameRequired => 'Bitte geben Sie einen Namen ein';
+
+  @override
+  String get addContact_publicKeyHex => 'Öffentlicher Schlüssel (Hex)';
+
+  @override
+  String get addContact_publicKeyRequired =>
+      'Bitte geben Sie einen öffentlichen Schlüssel ein';
+
+  @override
+  String get addContact_publicKeyInvalid =>
+      'Der öffentliche Schlüssel muss aus 64 Hex-Zeichen (32 Bytes) bestehen';
+
+  @override
+  String get addContact_clipboardKeyLoaded =>
+      'Öffentlicher Schlüssel eingefügt. Wählen Sie einen Kontakttyp, geben Sie einen Namen ein und tippen Sie auf Speichern.';
+
+  @override
+  String get addContact_fromDiscovered => 'Aus entdeckten Kontakten hinzufügen';
+
+  @override
+  String get addContact_saveFailed =>
+      'Kontakt konnte nicht hinzugefügt werden.';
+
+  @override
+  String get coordinateMap_title => 'Standort';
+
+  @override
+  String get coordinate_copyLocation => 'Standort kopieren';
+
+  @override
+  String get coordinate_openInMaps => 'In Karten öffnen';
+
+  @override
+  String get coordinate_copied => 'Standort kopiert';
+
+  @override
+  String get chess_menuGames => 'Schachpartien';
+
+  @override
+  String chess_menuGamesCount(int count) {
+    return 'Schachpartien ($count)';
+  }
+
+  @override
+  String get chess_sheetTitle => 'Schach';
+
+  @override
+  String get chess_sectionNewGame => 'Neue Partie';
+
+  @override
+  String get chess_sectionYourGames => 'Ihre Partien';
+
+  @override
+  String get chess_sectionInvites => 'Offene Einladungen';
+
+  @override
+  String get chess_sectionLive => 'Laufende Partien';
+
+  @override
+  String get chess_sectionFinished => 'Beendet';
+
+  @override
+  String get chess_newChallenge => 'Jemanden herausfordern';
+
+  @override
+  String get chess_newChallengeSubtitle =>
+      'Zuletzt in diesem Kanal gehörte Person wählen';
+
+  @override
+  String get chess_newOpenInvite => 'Offene Einladung senden';
+
+  @override
+  String get chess_newOpenInviteSubtitle =>
+      'Jeder in diesem Kanal kann annehmen';
+
+  @override
+  String get chess_emptyTitle => 'Noch keine Partien';
+
+  @override
+  String get chess_emptySubtitle =>
+      'Fordern Sie jemanden heraus oder senden Sie eine offene Einladung. Jeder im Kanal kann zusehen.';
+
+  @override
+  String chess_vs(String white, String black) {
+    return '$white gegen $black';
+  }
+
+  @override
+  String get chess_unknownPlayer => 'Unbekannt';
+
+  @override
+  String chess_rowChallenge(String inviter, String target) {
+    return '$inviter hat $target herausgefordert';
+  }
+
+  @override
+  String get chess_rowYourOpenInvite => 'Ihre offene Einladung';
+
+  @override
+  String chess_rowYourChallenge(String name) {
+    return 'Sie haben $name herausgefordert';
+  }
+
+  @override
+  String chess_rowInviteFrom(String name) {
+    return 'Partie mit $name';
+  }
+
+  @override
+  String get chess_rowStarting => 'Warten auf den Spielbeginn';
+
+  @override
+  String chess_rowMoveTurn(int number, String turn) {
+    return 'Zug $number · $turn';
+  }
+
+  @override
+  String chess_rowOpenInvite(String name) {
+    return '$name sucht eine Partie';
+  }
+
+  @override
+  String chess_rowChallengedYou(String name) {
+    return '$name hat Sie herausgefordert';
+  }
+
+  @override
+  String chess_rowInviteDetails(String deadline) {
+    return 'Bedenkzeit pro Zug: $deadline';
+  }
+
+  @override
+  String get chess_accept => 'Annehmen';
+
+  @override
+  String get chess_decline => 'Ablehnen';
+
+  @override
+  String get chess_remove => 'Entfernen';
+
+  @override
+  String get chess_cancelInvite => 'Einladung zurückziehen';
+
+  @override
+  String get chess_cancelInviteTitle => 'Diese Einladung zurückziehen?';
+
+  @override
+  String get chess_sendFailed =>
+      'Senden fehlgeschlagen. Funkverbindung prüfen.';
+
+  @override
+  String chess_challengeSent(String name) {
+    return 'Herausforderung an $name gesendet';
+  }
+
+  @override
+  String get chess_inviteSent => 'Offene Einladung gesendet';
+
+  @override
+  String get chess_pickOpponent => 'Wen herausfordern';
+
+  @override
+  String get chess_noRecentSenders =>
+      'In diesem Kanal hat zuletzt niemand geschrieben.';
+
+  @override
+  String get chess_deadlineLabel => 'Bedenkzeit pro Zug';
+
+  @override
+  String get chess_deadlineNone => 'Keine Begrenzung';
+
+  @override
+  String get chess_deadline15m => '15 Minuten';
+
+  @override
+  String get chess_deadline1h => '1 Stunde';
+
+  @override
+  String get chess_deadline6h => '6 Stunden';
+
+  @override
+  String get chess_deadline1d => '1 Tag';
+
+  @override
+  String get chess_deadline3d => '3 Tage';
+
+  @override
+  String get chess_colourLabel => 'Ihre Farbe';
+
+  @override
+  String get chess_colourRandom => 'Zufällig';
+
+  @override
+  String get chess_colourWhite => 'Weiß';
+
+  @override
+  String get chess_colourBlack => 'Schwarz';
+
+  @override
+  String get chess_sendChallenge => 'Herausforderung senden';
+
+  @override
+  String get chess_postInvite => 'Einladung senden';
+
+  @override
+  String get chess_gameGone => 'Diese Partie ist nicht mehr verfügbar.';
+
+  @override
+  String chess_playerYou(String name) {
+    return '$name (Sie)';
+  }
+
+  @override
+  String get chess_toMoveChip => 'Am Zug';
+
+  @override
+  String get chess_statusYourMove => 'Sie sind am Zug';
+
+  @override
+  String chess_statusWaiting(String name) {
+    return 'Warten auf $name';
+  }
+
+  @override
+  String chess_statusToMove(String name) {
+    return '$name ist am Zug';
+  }
+
+  @override
+  String chess_statusTimeLeft(String time) {
+    return 'Noch $time für diesen Zug';
+  }
+
+  @override
+  String get chess_statusOverdue => 'Die Zeit für diesen Zug ist abgelaufen';
+
+  @override
+  String chess_statusDrawOffered(String name) {
+    return '$name bietet Remis an';
+  }
+
+  @override
+  String get chess_statusUnknownPosition =>
+      'Das Brett erscheint mit dem nächsten Zug.';
+
+  @override
+  String get chess_statusUnverified =>
+      'Spieler noch nicht bestätigt. Aktualisierung anfordern, um sie zu prüfen.';
+
+  @override
+  String get chess_statusPlayersUnchecked =>
+      'Spieler nicht bestätigt: Dieses Telefon hat die Einladung nicht gehört.';
+
+  @override
+  String get chess_statusMoveUnconfirmed =>
+      'Ihr Zug wurde möglicherweise nicht gesendet. Tippen Sie auf „Aktualisierung anfordern“, um ihn erneut zu senden.';
+
+  @override
+  String get chess_actionResign => 'Aufgeben';
+
+  @override
+  String get chess_actionOfferDraw => 'Remis anbieten';
+
+  @override
+  String get chess_actionAcceptDraw => 'Remis annehmen';
+
+  @override
+  String get chess_actionClaimTimeout => 'Sieg wegen Zeit beanspruchen';
+
+  @override
+  String get chess_actionNudge => 'Aktualisierung anfordern';
+
+  @override
+  String get chess_actionNudgeTooltip =>
+      'Die Spieler bitten, den letzten Zug erneut zu senden';
+
+  @override
+  String get chess_resignConfirmTitle => 'Partie aufgeben?';
+
+  @override
+  String get chess_resignConfirmBody => 'Ihr Gegner gewinnt.';
+
+  @override
+  String get chess_movesTitle => 'Züge';
+
+  @override
+  String get chess_noMovesYet => 'Noch keine Züge';
+
+  @override
+  String get chess_movesMissed => '(verpasst)';
+
+  @override
+  String get chess_promoteTitle => 'Umwandeln in';
+
+  @override
+  String get chess_pieceQueen => 'Dame';
+
+  @override
+  String get chess_pieceRook => 'Turm';
+
+  @override
+  String get chess_pieceBishop => 'Läufer';
+
+  @override
+  String get chess_pieceKnight => 'Springer';
+
+  @override
+  String get chess_pieceKing => 'König';
+
+  @override
+  String get chess_piecePawn => 'Bauer';
+
+  @override
+  String chess_squareWhitePiece(String square, String piece) {
+    return '$square: $piece, weiß';
+  }
+
+  @override
+  String chess_squareBlackPiece(String square, String piece) {
+    return '$square: $piece, schwarz';
+  }
+
+  @override
+  String get chess_resultDraw => 'Remis';
+
+  @override
+  String chess_resultWon(String name) {
+    return '$name hat gewonnen';
+  }
+
+  @override
+  String chess_resultWithReason(String result, String reason) {
+    return '$result · $reason';
+  }
+
+  @override
+  String get chess_endCheckmate => 'Schachmatt';
+
+  @override
+  String get chess_endResignation => 'Aufgabe';
+
+  @override
+  String get chess_endTimeout => 'Zeit';
+
+  @override
+  String get chess_endDrawAgreed => 'Remis vereinbart';
+
+  @override
+  String get chess_endStalemate => 'Patt';
+
+  @override
+  String get chess_endInsufficient => 'Nicht genug Material für ein Matt';
+
+  @override
+  String get chess_endFiftyMoves => '50-Züge-Regel';
+
+  @override
+  String get chess_endRepetition => 'Stellungswiederholung';
+
+  @override
+  String get chess_endCancelled => 'Einladung zurückgezogen';
+
+  @override
+  String get chess_endDeclined => 'Herausforderung abgelehnt';
+
+  @override
+  String get chess_endExpired => 'Einladung abgelaufen';
+
+  @override
+  String get chess_endTaken => 'Jemand anderes war schneller';
+
+  @override
+  String chess_timeMinutes(int minutes) {
+    return '$minutes Min.';
+  }
+
+  @override
+  String chess_timeHours(int hours, int minutes) {
+    return '$hours Std. $minutes Min.';
+  }
+
+  @override
+  String chess_timeDays(int days, int hours) {
+    return '$days T. $hours Std.';
+  }
+
+  @override
+  String get chess_notificationSender => 'Schach';
+
+  @override
+  String chess_notifyChallenge(String name) {
+    return '$name hat Sie zu einer Partie herausgefordert';
+  }
+
+  @override
+  String chess_notifyAccepted(String name) {
+    return '$name hat Ihre Partie angenommen';
+  }
+
+  @override
+  String chess_notifyAcceptedYourMove(String name) {
+    return '$name hat Ihre Partie angenommen. Sie spielen Weiß und sind am Zug.';
+  }
+
+  @override
+  String chess_notifyDeclined(String name) {
+    return '$name hat Ihre Herausforderung abgelehnt';
+  }
+
+  @override
+  String get chess_notifyTaken =>
+      'Jemand anderes hat die Partie zuerst angenommen';
+
+  @override
+  String get chess_notifyGameStartedYourMove =>
+      'Ihre Partie hat begonnen. Sie spielen Weiß und sind am Zug.';
+
+  @override
+  String chess_notifyYourMove(String name, String move) {
+    return '$name hat $move gespielt. Sie sind am Zug.';
+  }
+
+  @override
+  String chess_notifyGameOver(String name) {
+    return 'Ihre Partie mit $name ist beendet';
+  }
+
+  @override
+  String chess_notifyResigned(String name) {
+    return '$name hat aufgegeben. Sie gewinnen.';
+  }
+
+  @override
+  String chess_notifyDrawOffered(String name) {
+    return '$name bietet Remis an';
+  }
+
+  @override
+  String chess_notifyDrawAccepted(String name) {
+    return '$name hat das Remis angenommen';
+  }
+
+  @override
+  String chess_notifyTimeout(String name) {
+    return '$name hat den Sieg wegen Zeit beansprucht';
+  }
+
+  @override
+  String get messageUrlImageLoadFailed => 'Unable to load image';
 }

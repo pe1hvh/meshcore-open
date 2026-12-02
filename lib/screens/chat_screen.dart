@@ -20,6 +20,7 @@ import '../helpers/path_helper.dart';
 import '../helpers/reaction_helper.dart';
 import '../widgets/message_status_icon.dart';
 import '../widgets/empty_state.dart';
+import '../helpers/chat_scroll_anchor.dart';
 import '../helpers/chat_scroll_controller.dart';
 import '../helpers/gif_helper.dart';
 import '../helpers/ipfs_link_attach_flow.dart';
@@ -43,7 +44,9 @@ import '../widgets/message_bubble_frame.dart';
 import '../widgets/reaction_chips.dart';
 import '../widgets/chat_day_separator.dart';
 import 'bbs_screen.dart';
+import 'bookmarks_screen.dart';
 import 'channel_message_path_screen.dart';
+import 'chat_compression_screen.dart';
 import 'contacts_screen.dart' show confirmRemoveContact;
 import 'map_screen.dart';
 import 'repeater_hub_screen.dart';
@@ -90,15 +93,20 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final _holidayWatcher = HolidayTriggerWatcher();
   final _messageAreaKey = GlobalKey();
   final _textController = TextEditingController();
   final _scrollController = ChatScrollController();
+  final _scrollAnchor = ChatScrollAnchor();
+  String? _newestRowId;
   final _textFieldFocusNode = FocusNode();
+  bool _focusLostWhileAway = false;
+  bool _focusLostToRoute = false;
   final GlobalKey _unreadScrollKey = GlobalKey();
   bool _isLoadingOlder = false;
-  bool _showBookmarkedOnly = false;
+  final Set<String> _selectedIds = <String>{};
+  bool get _selecting => _selectedIds.isNotEmpty;
   MeshCoreConnector? _connector;
   Message? _pendingUnreadScrollTarget;
   String? _unreadDividerMessageId;
@@ -151,6 +159,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _textFieldFocusNode.addListener(_onTextFieldFocusChange);
     _scrollController.onScrollNearTop = _loadOlderMessages;
     _scrollController.showJumpToBottom.addListener(_clearDividerAtBottom);
@@ -218,10 +227,28 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // The focus manager observes the lifecycle from app start, so its restore
+    // is already queued and runs first. Clearing afterwards keeps a focus
+    // that was not restored (the user clicked elsewhere) from swallowing the
+    // next real tap on the composer.
+    scheduleMicrotask(() => _focusLostWhileAway = false);
+  }
+
   void _onTextFieldFocusChange() {
-    if (_textFieldFocusNode.hasFocus && mounted) {
-      _scrollController.handleKeyboardOpen();
+    if (!mounted) return;
+    if (!_textFieldFocusNode.hasFocus) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      _focusLostWhileAway = state != null && state != AppLifecycleState.resumed;
+      _focusLostToRoute = !(ModalRoute.of(context)?.isCurrent ?? true);
+      return;
     }
+    final restored = _focusLostWhileAway || _focusLostToRoute;
+    _focusLostWhileAway = false;
+    _focusLostToRoute = false;
+    if (!restored) _scrollController.handleKeyboardOpen();
   }
 
   Future<void> _loadOlderMessages() async {
@@ -238,6 +265,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _route?.secondaryAnimation?.removeStatusListener(_onCoveringRouteStatus);
     _unregisterActive();
     _scrollController.showJumpToBottom.removeListener(_clearDividerAtBottom);
@@ -390,9 +418,14 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_searching,
+      canPop: !_searching && !_selecting,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _searching) _closeSearch();
+        if (didPop) return;
+        if (_selecting) {
+          _clearSelection();
+        } else if (_searching) {
+          _closeSearch();
+        }
       },
       child: _buildScaffold(context),
     );
@@ -400,229 +433,262 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildScaffold(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: _searching
-            ? IconButton(
-                tooltip: context.l10n.chatSearch_close,
-                icon: const Icon(Icons.arrow_back),
-                onPressed: _closeSearch,
-              )
-            : null,
-        title: _searching
-            ? _buildSearchField()
-            : Consumer2<PathHistoryService, MeshCoreConnector>(
-                builder: (context, pathService, connector, _) {
-                  final contact = _resolveContact(connector);
-                  final pathLabel = _currentPathLabel(contact);
+      appBar: _selecting
+          ? _buildSelectionAppBar(context)
+          : AppBar(
+              leading: _searching
+                  ? IconButton(
+                      tooltip: context.l10n.chatSearch_close,
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: _closeSearch,
+                    )
+                  : null,
+              title: _searching
+                  ? _buildSearchField()
+                  : Consumer2<PathHistoryService, MeshCoreConnector>(
+                      builder: (context, pathService, connector, _) {
+                        final contact = _resolveContact(connector);
+                        final pathLabel = _currentPathLabel(contact);
 
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        contact.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () =>
-                            ContactRoutingSheet.show(context, contact: contact),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Builder(
-                            builder: (context) {
-                              // Follows the chat text size, capped so the two-line
-                              // title still fits the app bar.
-                              final textScale = context
-                                  .select<ChatTextScaleService, double>(
-                                    (service) => service.scale,
-                                  )
-                                  .clamp(1.0, 1.3);
-                              return Text(
-                                pathLabel,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12 * textScale,
-                                  fontWeight: FontWeight.normal,
-                                  decoration: TextDecoration.underline,
-                                  decorationStyle: TextDecorationStyle.dotted,
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              contact.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => ContactRoutingSheet.show(
+                                context,
+                                contact: contact,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
                                 ),
-                              );
+                                child: Builder(
+                                  builder: (context) {
+                                    // Follows the chat text size, capped so the two-line
+                                    // title still fits the app bar.
+                                    final textScale = context
+                                        .select<ChatTextScaleService, double>(
+                                          (service) => service.scale,
+                                        )
+                                        .clamp(1.0, 1.3);
+                                    return Text(
+                                      pathLabel,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12 * textScale,
+                                        fontWeight: FontWeight.normal,
+                                        decoration: TextDecoration.underline,
+                                        decorationStyle:
+                                            TextDecorationStyle.dotted,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+              centerTitle: false,
+              bottom: const SyncProgressAppBarBottom(),
+              actionsPadding: const EdgeInsetsDirectional.only(end: 4),
+              // While searching the field gets the whole bar; the leading arrow
+              // closes the search.
+              actions: _searching
+                  ? null
+                  : [
+                      const RadioStatsIconButton(),
+                      IconButton(
+                        tooltip: context.l10n.chatSearch_tooltip,
+                        icon: const Icon(Icons.search),
+                        onPressed: _openSearch,
+                      ),
+                      Consumer<MeshCoreConnector>(
+                        builder: (context, connector, _) {
+                          final contact = _resolveContact(connector);
+                          final isRoom = contact.type == advTypeRoom;
+                          final readOnly = isRadioReadOnly(connector);
+                          final showBbs =
+                              contact.type == advTypeChat &&
+                              bbsAvailable(context);
+
+                          return PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert),
+                            onSelected: (value) {
+                              switch (value) {
+                                case 'routing':
+                                  ContactRoutingSheet.show(
+                                    context,
+                                    contact: contact,
+                                  );
+                                case 'info':
+                                  _showContactInfo(context);
+                                case 'compression':
+                                  _openCompressionScreen();
+                                case 'settings':
+                                  _showContactSettings(context);
+                                case 'showBookmarks':
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => BookmarksScreen(
+                                        initialSourceType:
+                                            BookmarkSourceType.contact,
+                                        initialSourceId:
+                                            widget.contact.publicKeyHex,
+                                        initialSourceName: contact.name,
+                                      ),
+                                    ),
+                                  );
+                                case 'background':
+                                  showChatBackgroundSheet(
+                                    context,
+                                    ChatBackgroundService.contactKey(contact),
+                                  );
+                                case 'telemetry':
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => TelemetryScreen(
+                                        contact: widget.contact,
+                                      ),
+                                    ),
+                                  );
+                                case 'roomManagement':
+                                  _showRoomManagementLogin(contact);
+                                case 'bbs':
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          BbsScreen(contact: contact),
+                                    ),
+                                  );
+                                case 'clearChat':
+                                  _confirmClearChat(context, connector);
+                                case 'removeContact':
+                                  confirmRemoveContact(
+                                    context,
+                                    connector,
+                                    contact,
+                                    onRemoved: () {
+                                      if (mounted) Navigator.of(context).pop();
+                                    },
+                                  );
+                              }
                             },
-                          ),
-                        ),
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: 'routing',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.route,
+                                  label: context.l10n.routing_title,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'info',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.info_outline,
+                                  label: context.l10n.contact_info,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'telemetry',
+                                enabled: !readOnly,
+                                child: MeshMenuItemRow(
+                                  icon: Icons.bar_chart,
+                                  label: context.l10n.contact_telemetry,
+                                ),
+                              ),
+                              if (showBbs)
+                                PopupMenuItem(
+                                  value: 'bbs',
+                                  child: MeshMenuItemRow(
+                                    icon: Icons.forum_outlined,
+                                    label: context.l10n.bbs_menuOpen,
+                                  ),
+                                ),
+                              if (isRoom)
+                                PopupMenuItem(
+                                  value: 'roomManagement',
+                                  enabled: !readOnly,
+                                  child: MeshMenuItemRow(
+                                    icon: Icons.room_preferences,
+                                    label: context.l10n.room_management,
+                                  ),
+                                ),
+                              PopupMenuItem(
+                                value: 'compression',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.compress,
+                                  label: context.l10n.chatCompression_label(
+                                    chatCompressionModeLabel(
+                                      context,
+                                      connector.contactCompressionMode(
+                                        widget.contact.publicKeyHex,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'settings',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.settings,
+                                  label: context.l10n.contact_settings,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'showBookmarks',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.bookmark_border,
+                                  label: context.l10n.bookmarks_title,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'background',
+                                child: MeshMenuItemRow(
+                                  icon: Icons.wallpaper,
+                                  label: context.l10n.chatBackground_title,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'clearChat',
+                                enabled: !readOnly,
+                                child: MeshMenuItemRow(
+                                  icon: Icons.delete,
+                                  label: context.l10n.contact_clearChat,
+                                  color: readOnly
+                                      ? null
+                                      : Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'removeContact',
+                                enabled: !readOnly,
+                                child: MeshMenuItemRow(
+                                  icon: Icons.person_remove,
+                                  label:
+                                      context.l10n.contacts_removeFromContacts,
+                                  color: readOnly
+                                      ? null
+                                      : Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ],
-                  );
-                },
-              ),
-        centerTitle: false,
-        bottom: const SyncProgressAppBarBottom(),
-        actionsPadding: const EdgeInsetsDirectional.only(end: 4),
-        // While searching the field gets the whole bar; the leading arrow
-        // closes the search.
-        actions: _searching
-            ? null
-            : [
-                const RadioStatsIconButton(),
-                IconButton(
-                  tooltip: context.l10n.chatSearch_tooltip,
-                  icon: const Icon(Icons.search),
-                  onPressed: _openSearch,
-                ),
-                Consumer<MeshCoreConnector>(
-                  builder: (context, connector, _) {
-                    final contact = _resolveContact(connector);
-                    final isRoom = contact.type == advTypeRoom;
-                    final readOnly = isRadioReadOnly(connector);
-                    final showBbs =
-                        contact.type == advTypeChat && bbsAvailable(context);
-
-                    return PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_vert),
-                      onSelected: (value) {
-                        switch (value) {
-                          case 'routing':
-                            ContactRoutingSheet.show(context, contact: contact);
-                          case 'info':
-                            _showContactInfo(context);
-                          case 'settings':
-                            _showContactSettings(context);
-                          case 'showBookmarks':
-                            setState(
-                              () => _showBookmarkedOnly = !_showBookmarkedOnly,
-                            );
-                          case 'background':
-                            showChatBackgroundSheet(
-                              context,
-                              ChatBackgroundService.contactKey(contact),
-                            );
-                          case 'telemetry':
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    TelemetryScreen(contact: widget.contact),
-                              ),
-                            );
-                          case 'roomManagement':
-                            _showRoomManagementLogin(contact);
-                          case 'bbs':
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    BbsScreen(contact: contact),
-                              ),
-                            );
-                          case 'clearChat':
-                            _confirmClearChat(context, connector);
-                          case 'removeContact':
-                            confirmRemoveContact(
-                              context,
-                              connector,
-                              contact,
-                              onRemoved: () {
-                                if (mounted) Navigator.of(context).pop();
-                              },
-                            );
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'routing',
-                          child: MeshMenuItemRow(
-                            icon: Icons.route,
-                            label: context.l10n.routing_title,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'info',
-                          child: MeshMenuItemRow(
-                            icon: Icons.info_outline,
-                            label: context.l10n.contact_info,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'telemetry',
-                          enabled: !readOnly,
-                          child: MeshMenuItemRow(
-                            icon: Icons.bar_chart,
-                            label: context.l10n.contact_telemetry,
-                          ),
-                        ),
-                        if (showBbs)
-                          PopupMenuItem(
-                            value: 'bbs',
-                            child: MeshMenuItemRow(
-                              icon: Icons.forum_outlined,
-                              label: context.l10n.bbs_menuOpen,
-                            ),
-                          ),
-                        if (isRoom)
-                          PopupMenuItem(
-                            value: 'roomManagement',
-                            enabled: !readOnly,
-                            child: MeshMenuItemRow(
-                              icon: Icons.room_preferences,
-                              label: context.l10n.room_management,
-                            ),
-                          ),
-                        PopupMenuItem(
-                          value: 'settings',
-                          child: MeshMenuItemRow(
-                            icon: Icons.settings,
-                            label: context.l10n.contact_settings,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'showBookmarks',
-                          child: MeshMenuItemRow(
-                            icon: _showBookmarkedOnly
-                                ? Icons.bookmark
-                                : Icons.bookmark_border,
-                            label: context.l10n.chat_showBookmarks,
-                            color: _showBookmarkedOnly
-                                ? const Color(0xFFFFE54A)
-                                : null,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'background',
-                          child: MeshMenuItemRow(
-                            icon: Icons.wallpaper,
-                            label: context.l10n.chatBackground_title,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'clearChat',
-                          enabled: !readOnly,
-                          child: MeshMenuItemRow(
-                            icon: Icons.delete,
-                            label: context.l10n.contact_clearChat,
-                            color: readOnly
-                                ? null
-                                : Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'removeContact',
-                          enabled: !readOnly,
-                          child: MeshMenuItemRow(
-                            icon: Icons.person_remove,
-                            label: context.l10n.contacts_removeFromContacts,
-                            color: readOnly
-                                ? null
-                                : Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-      ),
+            ),
       body: _showSearchResults
           ? _buildSearchResults(_loadSearchEntries)
           : Consumer<MeshCoreConnector>(
@@ -643,10 +709,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   children: [
                     Expanded(
                       child: ChatBackdrop(
-                        key: _messageAreaKey,
+                        contentKey: _messageAreaKey,
                         chatKey: ChatBackgroundService.contactKey(
                           widget.contact,
                         ),
+                        footer: _buildInputBar(connector),
                         child: Stack(
                           children: [
                             messages.isEmpty
@@ -659,7 +726,6 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
                     ),
-                    _buildInputBar(connector),
                   ],
                 );
               },
@@ -667,8 +733,34 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  /// Compression is stored on this phone per contact, so it can change
+  /// while the radio is offline.
+  void _openCompressionScreen() {
+    final keyHex = widget.contact.publicKeyHex;
+    final connector = context.read<MeshCoreConnector>();
+    final settingsService = context.read<AppSettingsService>();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatCompressionScreen(
+          listenable: Listenable.merge([connector, settingsService]),
+          read: () => ChatCompressionState(
+            mode: connector.contactCompressionMode(keyHex),
+            enabled: true,
+            profiles: settingsService.settings.cyr2latProfiles,
+            profileId: connector.getContactCyr2LatProfileId(keyHex),
+            defaultProfileId: settingsService.settings.selectedCyr2latProfileId,
+          ),
+          onModeChanged: (mode) =>
+              connector.setContactCompressionMode(keyHex, mode),
+          onProfileChanged: (id) =>
+              connector.setContactCyr2LatProfileId(keyHex, id),
+        ),
+      ),
+    );
+  }
+
   Widget _buildEmptyState() {
-    if (_showBookmarkedOnly) return _buildBookmarkEmptyState();
     return EmptyState(
       icon: Icons.chat_bubble_outline,
       title: context.l10n.chat_noMessages,
@@ -678,34 +770,46 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _buildBookmarkEmptyState() => EmptyState(
-    icon: Icons.bookmark_border,
-    title: context.l10n.bookmarks_empty,
-  );
-
   Widget _buildMessageList(
     List<Message> messages,
     MeshCoreConnector connector,
   ) {
-    final visibleMessages = _showBookmarkedOnly
-        ? messages.where((message) => message.isBookmarked).toList()
-        : messages;
-    if (_showBookmarkedOnly && visibleMessages.isEmpty) {
-      return _buildBookmarkEmptyState();
-    }
     // Reverse messages so newest appear at bottom with reverse: true
-    final reversedMessages = visibleMessages.reversed.toList();
+    final reversedMessages = messages.reversed.toList();
     final itemCount = reversedMessages.length + (_isLoadingOlder ? 1 : 0);
+
+    // A reader scrolled up keeps their place when messages arrive below, as
+    // a room's backlog does in a burst right after login.
+    final previousId = _newestRowId;
+    final newestId = reversedMessages.first.messageId;
+    _newestRowId = newestId;
+    if (previousId != null &&
+        previousId != newestId &&
+        _pendingUnreadScrollTarget == null &&
+        _scrollController.showJumpToBottom.value) {
+      final inserted = reversedMessages.indexWhere(
+        (m) => m.messageId == previousId,
+      );
+      if (inserted > 0) _scrollAnchor.rowsInsertedBelow(inserted);
+    }
 
     // Auto-scroll to bottom if user is already at bottom
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_pendingUnreadScrollTarget != null) return;
+      // Never take over a drag or fling: during a sync every update would
+      // pull a reader who starts scrolling up back to the newest message.
+      if (_scrollController.hasClients &&
+          _scrollController.position.isScrollingNotifier.value) {
+        return;
+      }
       _scrollController.scrollToBottomIfAtBottom();
     });
 
     return ChatZoomWrapper(
-      child: ListView.builder(
+      enabled: !_selecting,
+      child: AnchoredChatListView.builder(
+        scrollAnchor: _scrollAnchor,
         reverse: true, // List grows from bottom up
         controller: _scrollController,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
@@ -726,6 +830,13 @@ class _ChatScreenState extends State<ChatScreen> {
           }
           final messageIndex = index;
           Contact contact = _resolveContact(connector);
+          final sendSettings = context.read<AppSettingsService>().settings;
+          final retryLimit = sendSettings.sendAttemptLimit(
+            rotating:
+                sendSettings.autoRouteRotationEnabled &&
+                contact.pathOverride == null,
+            floodPath: (contact.pathOverride ?? contact.pathLength) < 0,
+          );
           final bool isRoom = contact.type == advTypeRoom;
           final message = reversedMessages[messageIndex];
           String fourByteHex = '';
@@ -733,12 +844,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (isRoom) {
             // Room-server messages carry the original author's 4-byte prefix
             // separately from message.text; use it only for resolving the name.
-            roomAuthor = _resolveContactFrom4Bytes(
-              connector,
-              message.fourByteRoomContactKey.isEmpty
-                  ? Uint8List.fromList([0, 0, 0, 0])
-                  : message.fourByteRoomContactKey,
-            );
+            roomAuthor = _roomAuthorOf(connector, message);
             fourByteHex = message.fourByteRoomContactKey
                 .map((b) => b.toRadixString(16).padLeft(2, '0'))
                 .join()
@@ -755,6 +861,7 @@ class _ChatScreenState extends State<ChatScreen> {
               );
               final bubble = _MessageBubble(
                 message: message,
+                maxSendAttempts: retryLimit,
                 senderName: isRoom
                     ? (roomAuthor != null
                           ? "${roomAuthor.name} [$fourByteHex]"
@@ -762,7 +869,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     : contact.name,
                 sourceId: widget.contact.publicKeyHex,
                 textScale: textScale,
-                isBookmarked: message.isBookmarked || _showBookmarkedOnly,
+                isBookmarked: message.isBookmarked,
                 onLongPress: () => _showMessageActions(message, contact),
                 onRetryReaction: (msg, emoji) =>
                     _sendReaction(msg, contact, emoji),
@@ -777,7 +884,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     message.receivedAt,
                   );
               final highlighted = message.messageId == _highlightedMessageId;
-              final shown = highlighted
+              final styled = highlighted
                   ? AnimatedContainer(
                       duration: const Duration(milliseconds: 300),
                       decoration: BoxDecoration(
@@ -789,6 +896,9 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: bubble,
                     )
                   : bubble;
+              final shown = _selecting
+                  ? _buildSelectableRow(message, styled)
+                  : styled;
               final child = isUnreadAnchor || startsDay
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1010,6 +1120,15 @@ class _ChatScreenState extends State<ChatScreen> {
     return connector.contacts[_resolveContactIndex];
   }
 
+  /// The known author of a room-server post, or null when unknown.
+  Contact? _roomAuthorOf(MeshCoreConnector connector, Message message) =>
+      _resolveContactFrom4Bytes(
+        connector,
+        message.fourByteRoomContactKey.isEmpty
+            ? Uint8List.fromList([0, 0, 0, 0])
+            : message.fourByteRoomContactKey,
+      );
+
   Contact? _resolveContactFrom4Bytes(
     MeshCoreConnector connector,
     Uint8List key4Bytes,
@@ -1128,19 +1247,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _showContactSettings(BuildContext context) {
     final connector = Provider.of<MeshCoreConnector>(context, listen: false);
-    final appSettingsService = Provider.of<AppSettingsService>(
-      context,
-      listen: false,
-    );
-    connector.ensureContactSmazSettingLoaded(widget.contact.publicKeyHex);
-    connector.ensureContactCyr2LatSettingLoaded(widget.contact.publicKeyHex);
     // The live contact carries the current telemetry flags; widget.contact
     // is the snapshot this screen was opened with.
     final contact = _resolveContact(connector);
-    bool smazEnabled = connector.isContactSmazEnabled(contact.publicKeyHex);
-    bool cyr2latEnabled = connector.isContactCyr2LatEnabled(
-      contact.publicKeyHex,
-    );
     bool urlImagesEnabled = connector.isContactUrlImagesEnabled(
       contact.publicKeyHex,
     );
@@ -1148,14 +1257,11 @@ class _ChatScreenState extends State<ChatScreen> {
         .read<AppSettingsService>()
         .settings
         .loadLinkImages;
-    String? selectedCyr2LatProfileId = connector.getContactCyr2LatProfileId(
-      contact.publicKeyHex,
-    );
     bool teleBaseEnabled = contact.teleBaseEnabled;
     bool teleLocEnabled = contact.teleLocEnabled;
     bool teleEnvEnabled = contact.teleEnvEnabled;
-    // Each toggle is committed immediately, like the compression switches,
-    // so dismissing the dialog by tapping outside keeps the change. All three
+    // Each toggle is committed immediately, like the link-image switch, so
+    // dismissing the dialog by tapping outside keeps the change. All three
     // flags are sent every time so overlapping writes can't undo each other.
     void commitTelemetryFlags() {
       connector.setContactFlags(
@@ -1183,86 +1289,6 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   const Divider(height: 8),
                 ],
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(context.l10n.channels_smazCompression),
-                  subtitle: Text(context.l10n.chat_compressOutgoingMessages),
-                  value: smazEnabled,
-                  onChanged: (value) {
-                    connector.setContactSmazEnabled(
-                      contact.publicKeyHex,
-                      value,
-                    );
-                    connector.setContactCyr2LatEnabled(
-                      contact.publicKeyHex,
-                      false,
-                    );
-                    setDialogState(() {
-                      smazEnabled = value;
-                      if (smazEnabled) {
-                        cyr2latEnabled = false;
-                      }
-                    });
-                  },
-                ),
-                const Divider(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(context.l10n.channels_cyr2latCompression),
-                  subtitle: Text(context.l10n.channels_cyr2latCompressionDscr),
-                  value: cyr2latEnabled,
-                  onChanged: (value) {
-                    connector.setContactCyr2LatEnabled(
-                      contact.publicKeyHex,
-                      value,
-                    );
-                    connector.setContactSmazEnabled(
-                      contact.publicKeyHex,
-                      false,
-                    );
-                    setDialogState(() {
-                      cyr2latEnabled = value;
-                      if (cyr2latEnabled) {
-                        smazEnabled = false;
-                      }
-                    });
-                  },
-                ),
-                if (cyr2latEnabled) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: selectedCyr2LatProfileId,
-                      decoration: InputDecoration(
-                        labelText:
-                            context.l10n.channels_cyr2latSettingsSubheading,
-                        border: const OutlineInputBorder(),
-                      ),
-                      items: appSettingsService.settings.cyr2latProfiles.map((
-                        profile,
-                      ) {
-                        return DropdownMenuItem(
-                          value: profile.id,
-                          child: Text(
-                            profile.name,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        connector.setContactCyr2LatProfileId(
-                          contact.publicKeyHex,
-                          value,
-                        );
-                        setDialogState(() {
-                          selectedCyr2LatProfileId = value;
-                        });
-                      },
-                    ),
-                  ),
-                ],
-                const Divider(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(context.l10n.urlImage_enable),
@@ -1459,6 +1485,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   },
                 ),
               ListTile(
+                leading: const Icon(Icons.checklist),
+                title: Text(context.l10n.chat_selectMessages),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _toggleSelected(message);
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.route),
                 title: Text(context.l10n.chat_path),
                 onTap: () {
@@ -1518,22 +1552,23 @@ class _ChatScreenState extends State<ChatScreen> {
                       ? context.l10n.chat_removeBookmark
                       : context.l10n.chat_bookmark,
                 ),
-                onTap: () {
+                onTap: () async {
+                  final connector = context.read<MeshCoreConnector>();
+                  final selfLabel = connector.selfName ?? context.l10n.chat_me;
                   Navigator.pop(sheetContext);
+                  if (message.isBookmarked) {
+                    final confirmed = await confirmRemoveBookmarks(context);
+                    if (!confirmed || !mounted) return;
+                  }
                   final bookmark = BookmarkedMessage.fromContact(
                     message: message,
                     contactKey: widget.contact.publicKeyHex,
                     contactName: widget.contact.name,
-                    senderName: message.isOutgoing
-                        ? (context.read<MeshCoreConnector>().selfName ??
-                              context.l10n.chat_me)
-                        : contact.name,
+                    senderName: message.isOutgoing ? selfLabel : contact.name,
                   );
-                  unawaited(
-                    context.read<MeshCoreConnector>().setBookmarkedMessage(
-                      bookmark,
-                      isBookmarked: !message.isBookmarked,
-                    ),
+                  await connector.setBookmarkedMessage(
+                    bookmark,
+                    isBookmarked: !message.isBookmarked,
                   );
                 },
               ),
@@ -1583,6 +1618,187 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
     );
+  }
+
+  // ---- bulk selection -------------------------------------------------------
+
+  void _toggleSelected(Message message) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (!_selectedIds.remove(message.messageId)) {
+        _selectedIds.add(message.messageId);
+      }
+    });
+  }
+
+  void _clearSelection() => setState(_selectedIds.clear);
+
+  /// Selected messages still in the transcript, oldest first.
+  List<Message> _selectedMessages() {
+    final messages = context.read<MeshCoreConnector>().getMessages(
+      widget.contact,
+    );
+    return [
+      for (final m in messages)
+        if (_selectedIds.contains(m.messageId)) m,
+    ];
+  }
+
+  Widget _buildSelectableRow(Message message, Widget messageBody) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = _selectedIds.contains(message.messageId);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected
+            ? scheme.primary.withValues(alpha: 0.16)
+            : Colors.transparent,
+        child: InkWell(
+          onTap: () => _toggleSelected(message),
+          onLongPress: () => _toggleSelected(message),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 8),
+            child: Row(
+              children: [
+                Icon(
+                  selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                  size: 28,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                // Links, images and reactions inside the bubble must not
+                // react while picking messages.
+                Expanded(child: AbsorbPointer(child: messageBody)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildSelectionAppBar(BuildContext context) {
+    final l10n = context.l10n;
+    final selected = _selectedMessages();
+    final readOnly = context.radioReadOnly;
+    final canResend =
+        !readOnly && selected.any((m) => m.isOutgoing && !m.isCli);
+    return AppBar(
+      leading: IconButton(
+        tooltip: l10n.chat_clearSelection,
+        icon: const Icon(Icons.close),
+        onPressed: _clearSelection,
+      ),
+      title: Text(l10n.chat_selectedCount(selected.length)),
+      actions: [
+        if (canResend)
+          IconButton(
+            tooltip: l10n.chat_resend,
+            icon: const Icon(Icons.replay),
+            onPressed: () => _bulkResend(selected),
+          ),
+        IconButton(
+          tooltip: l10n.chat_bookmark,
+          icon: const Icon(Icons.bookmark_border),
+          onPressed: selected.isEmpty ? null : () => _bulkBookmark(selected),
+        ),
+        IconButton(
+          tooltip: l10n.common_copy,
+          icon: const Icon(Icons.copy),
+          onPressed: selected.isEmpty ? null : () => _bulkCopy(selected),
+        ),
+        IconButton(
+          tooltip: l10n.common_delete,
+          icon: const Icon(Icons.delete_outline),
+          onPressed: selected.isEmpty || readOnly
+              ? null
+              : () => _bulkDelete(selected),
+        ),
+      ],
+    );
+  }
+
+  void _bulkCopy(List<Message> messages) {
+    final text = messages.map((m) => m.text).join('\n');
+    setState(_selectedIds.clear);
+    copyChatMessageText(context, text);
+  }
+
+  void _bulkBookmark(List<Message> messages) {
+    final connector = context.read<MeshCoreConnector>();
+    final contact = _resolveContact(connector);
+    final isRoom = contact.type == advTypeRoom;
+    final me = connector.selfName ?? context.l10n.chat_me;
+    setState(_selectedIds.clear);
+    for (final m in messages) {
+      unawaited(
+        connector.setBookmarkedMessage(
+          BookmarkedMessage.fromContact(
+            message: m,
+            contactKey: widget.contact.publicKeyHex,
+            contactName: widget.contact.name,
+            senderName: m.isOutgoing
+                ? me
+                : (isRoom ? _roomAuthorOf(connector, m) : null)?.name ??
+                      contact.name,
+          ),
+          isBookmarked: true,
+        ),
+      );
+    }
+  }
+
+  Future<void> _bulkDelete(List<Message> messages) async {
+    if (!ensureRadioConnected(context)) return;
+    final connector = context.read<MeshCoreConnector>();
+    final confirmed = await confirmBulkDelete(context, messages.length);
+    if (!confirmed || !mounted) return;
+    setState(_selectedIds.clear);
+    for (final m in messages) {
+      await connector.deleteMessage(m);
+    }
+    if (!mounted) return;
+    showDismissibleSnackBar(
+      context,
+      content: Text(context.l10n.chat_messagesDeleted(messages.length)),
+    );
+  }
+
+  Future<void> _bulkResend(List<Message> messages) async {
+    if (!ensureRadioConnected(context)) return;
+    final connector = context.read<MeshCoreConnector>();
+    final outgoing = [
+      for (final m in messages)
+        if (m.isOutgoing && !m.isCli) m,
+    ];
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.chat_resendSelectedTitle),
+          content: Text(l10n.chat_resendSelectedConfirm(outgoing.length)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.common_cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.chat_resend),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    final contact = _resolveContact(connector);
+    setState(_selectedIds.clear);
+    // Oldest first so the resent messages keep their order.
+    for (final m in outgoing) {
+      await connector.resendMessage(contact, m);
+    }
   }
 
   Future<void> _deleteMessage(Message message) async {
@@ -1642,6 +1858,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
 class _MessageBubble extends StatelessWidget {
   final Message message;
+  final int maxSendAttempts;
   final String senderName;
   final VoidCallback? onLongPress;
   final void Function(Message message, String emoji)? onRetryReaction;
@@ -1651,6 +1868,7 @@ class _MessageBubble extends StatelessWidget {
 
   const _MessageBubble({
     required this.message,
+    required this.maxSendAttempts,
     required this.senderName,
     required this.sourceId,
     required this.textScale,
@@ -1663,6 +1881,8 @@ class _MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final settingsService = context.watch<AppSettingsService>();
     final enableTracing = settingsService.settings.enableMessageTracing;
+    final showCompressionIndicator =
+        settingsService.settings.showCompressionIndicator;
     final isOutgoing = message.isOutgoing;
     final scheme = Theme.of(context).colorScheme;
     final gifId = GifHelper.parseGif(message.text);
@@ -1712,6 +1932,7 @@ class _MessageBubble extends StatelessWidget {
                 color: textColor.withValues(alpha: 0.72),
                 fontSize: bodyFontSize * textScale,
               ),
+              backgroundColor: colors.background,
               onSecondaryTap: PlatformInfo.isDesktop ? onLongPress : null,
             ),
           ),
@@ -1846,6 +2067,7 @@ class _MessageBubble extends StatelessWidget {
                                             ),
                                             fontSize: bodyFontSize * textScale,
                                           ),
+                                          backgroundColor: colors.background,
                                           onSecondaryTap: PlatformInfo.isDesktop
                                               ? onLongPress
                                               : null,
@@ -1890,10 +2112,7 @@ class _MessageBubble extends StatelessWidget {
                               child: Text(
                                 context.l10n.chat_retryCount(
                                   message.retryCount,
-                                  context
-                                      .read<AppSettingsService>()
-                                      .settings
-                                      .maxMessageRetries,
+                                  maxSendAttempts,
                                 ),
                                 style: MeshTheme.mono(
                                   fontSize: 12 * textScale,
@@ -1926,6 +2145,12 @@ class _MessageBubble extends StatelessWidget {
                                 if (message.hasFutureTimestamp)
                                   FutureTimestampIndicator(
                                     size: 16 * textScale,
+                                  ),
+                                if (showCompressionIndicator &&
+                                    message.isSmazCompressed)
+                                  CompressionIndicator(
+                                    size: 14 * textScale,
+                                    color: metaColor,
                                   ),
                                 if (isOutgoing) ...[
                                   const SizedBox(width: 2),

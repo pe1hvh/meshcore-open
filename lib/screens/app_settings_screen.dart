@@ -5,20 +5,21 @@ import 'package:provider/provider.dart';
 import '../connector/meshcore_connector.dart';
 import '../l10n/l10n.dart';
 import '../models/app_settings.dart';
-import '../models/image_codec_support.dart';
 import '../services/app_settings_service.dart';
 import '../services/background_service.dart';
 import '../services/image_codec_service.dart';
 import '../services/map_tile_cache_service.dart';
 import '../services/notification_service.dart';
-import '../theme/mesh_theme.dart';
 import '../utils/platform_info.dart';
 import '../widgets/adaptive_app_bar_title.dart';
+import '../widgets/image_codec_models_section.dart';
 import '../widgets/cyr2lat_profile_dialog.dart';
 import '../widgets/language_picker_sheet.dart';
 import '../widgets/mesh_nav_tile.dart';
 import '../widgets/mesh_ui.dart';
 import '../widgets/network_map_settings_section.dart';
+import '../models/send_attempt_plan.dart';
+import '../widgets/settings_reveal.dart';
 import '../widgets/sync_progress_overlay.dart';
 import '../widgets/translation_settings_section.dart';
 import '../helpers/snack_bar_builder.dart';
@@ -62,9 +63,9 @@ class AppSettingsScreen extends StatelessWidget {
 
               // NOTIFICATIONS
               SectionHeader(context.l10n.appSettings_notifications),
-              MeshCard(
+              const MeshCard(
                 padding: EdgeInsets.zero,
-                child: _settingsCard(_buildNotificationsContent),
+                child: NotificationsSettingsSection(),
               ),
 
               // MESSAGING
@@ -79,6 +80,13 @@ class AppSettingsScreen extends StatelessWidget {
               MeshCard(
                 padding: EdgeInsets.zero,
                 child: _settingsCard(_buildRoutingContent),
+              ),
+
+              // REPEATERS AND ROOMS
+              SectionHeader(context.l10n.appSettings_repeatersAndRooms),
+              MeshCard(
+                padding: EdgeInsets.zero,
+                child: _settingsCard(_buildRepeaterRoomContent),
               ),
 
               // IMAGE MESSAGES
@@ -258,156 +266,6 @@ class AppSettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildNotificationsContent(
-    BuildContext context,
-    AppSettingsService settingsService,
-  ) {
-    final notifEnabled = settingsService.settings.notificationsEnabled;
-    return Column(
-      children: [
-        SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          secondary: const Icon(Icons.notifications_outlined, size: 24),
-          title: Text(context.l10n.appSettings_enableNotifications),
-          subtitle: Text(context.l10n.appSettings_enableNotificationsSubtitle),
-          value: settingsService.settings.notificationsEnabled,
-          onChanged: (value) async {
-            if (value) {
-              final granted = await NotificationService().requestPermissions();
-              if (!granted) {
-                if (context.mounted) {
-                  showDismissibleSnackBar(
-                    context,
-                    content: Text(
-                      context.l10n.appSettings_notificationPermissionDenied,
-                    ),
-                    duration: const Duration(seconds: 2),
-                  );
-                }
-                return;
-              }
-            }
-            await settingsService.setNotificationsEnabled(value);
-            if (context.mounted) {
-              showDismissibleSnackBar(
-                context,
-                content: Text(
-                  value
-                      ? context.l10n.appSettings_notificationsEnabled
-                      : context.l10n.appSettings_notificationsDisabled,
-                ),
-                duration: const Duration(seconds: 2),
-              );
-            }
-          },
-        ),
-        const Divider(height: 1, indent: 16),
-        SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          secondary: Icon(
-            Icons.message_outlined,
-            size: 24,
-            color: notifEnabled ? null : Theme.of(context).disabledColor,
-          ),
-          title: Text(
-            context.l10n.appSettings_messageNotifications,
-            style: TextStyle(
-              color: notifEnabled ? null : Theme.of(context).disabledColor,
-            ),
-          ),
-          subtitle: Text(
-            context.l10n.appSettings_messageNotificationsSubtitle,
-            style: TextStyle(
-              color: notifEnabled ? null : Theme.of(context).disabledColor,
-            ),
-          ),
-          value: settingsService.settings.notifyOnNewMessage,
-          onChanged: notifEnabled
-              ? (value) => settingsService.setNotifyOnNewMessage(value)
-              : null,
-        ),
-        if (PlatformInfo.isAndroid) ...[
-          const Divider(height: 1, indent: 16),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-            leading: const Icon(Icons.battery_saver_outlined, size: 24),
-            title: Text(context.l10n.appSettings_batteryOptimization),
-            subtitle: Text(
-              context.l10n.appSettings_batteryOptimizationSubtitle,
-            ),
-            trailing: const Icon(Icons.open_in_new, size: 24),
-            onTap: BackgroundService.openBatteryOptimizationSettings,
-          ),
-        ],
-        const Divider(height: 1, indent: 16),
-        SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          secondary: Icon(
-            Icons.forum_outlined,
-            size: 24,
-            color: notifEnabled ? null : Theme.of(context).disabledColor,
-          ),
-          title: Text(
-            context.l10n.appSettings_channelMessageNotifications,
-            style: TextStyle(
-              color: notifEnabled ? null : Theme.of(context).disabledColor,
-            ),
-          ),
-          subtitle: Text(
-            context.l10n.appSettings_channelMessageNotificationsSubtitle,
-            style: TextStyle(
-              color: notifEnabled ? null : Theme.of(context).disabledColor,
-            ),
-          ),
-          value: settingsService.settings.notifyOnNewChannelMessage,
-          onChanged: notifEnabled
-              ? (value) => settingsService.setNotifyOnNewChannelMessage(value)
-              : null,
-        ),
-        const Divider(height: 1, indent: 16),
-        SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          secondary: Icon(
-            Icons.cell_tower,
-            size: 24,
-            color: notifEnabled ? null : Theme.of(context).disabledColor,
-          ),
-          title: Text(
-            context.l10n.appSettings_advertisementNotifications,
-            style: TextStyle(
-              color: notifEnabled ? null : Theme.of(context).disabledColor,
-            ),
-          ),
-          subtitle: Text(
-            context.l10n.appSettings_advertisementNotificationsSubtitle,
-            style: TextStyle(
-              color: notifEnabled ? null : Theme.of(context).disabledColor,
-            ),
-          ),
-          value: settingsService.settings.notifyOnNewAdvert,
-          onChanged: notifEnabled
-              ? (value) => settingsService.setNotifyOnNewAdvert(value)
-              : null,
-        ),
-      ],
-    );
-  }
-
   Widget _buildMessagingContent(
     BuildContext context,
     AppSettingsService settingsService,
@@ -419,48 +277,11 @@ class AppSettingsScreen extends StatelessWidget {
             horizontal: 16,
             vertical: 4,
           ),
-          secondary: const Icon(Icons.refresh_outlined, size: 24),
-          title: Text(context.l10n.appSettings_clearPathOnMaxRetry),
-          subtitle: Text(context.l10n.appSettings_clearPathOnMaxRetrySubtitle),
-          value: settingsService.settings.clearPathOnMaxRetry,
-          onChanged: (value) {
-            settingsService.setClearPathOnMaxRetry(value);
-            showDismissibleSnackBar(
-              context,
-              content: Text(
-                value
-                    ? context.l10n.appSettings_pathsWillBeCleared
-                    : context.l10n.appSettings_pathsWillNotBeCleared,
-              ),
-              duration: const Duration(seconds: 2),
-            );
-          },
-        ),
-        const Divider(height: 1, indent: 16),
-        SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
           secondary: const Icon(Icons.vertical_align_top, size: 24),
           title: Text(context.l10n.appSettings_jumpToOldestUnread),
           subtitle: Text(context.l10n.appSettings_jumpToOldestUnreadSubtitle),
           value: settingsService.settings.jumpToOldestUnread,
           onChanged: settingsService.setJumpToOldestUnread,
-        ),
-        const Divider(height: 1, indent: 16),
-        SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          secondary: const Icon(Icons.settings_remote_outlined, size: 24),
-          title: Text(context.l10n.appSettings_autoFetchRepeaterSettings),
-          subtitle: Text(
-            context.l10n.appSettings_autoFetchRepeaterSettingsSubtitle,
-          ),
-          value: settingsService.settings.autoFetchRepeaterSettings,
-          onChanged: settingsService.setAutoFetchRepeaterSettings,
         ),
         const Divider(height: 1, indent: 16),
         SwitchListTile(
@@ -488,6 +309,20 @@ class AppSettingsScreen extends StatelessWidget {
           value: settingsService.settings.regionOnHopsLine,
           onChanged: settingsService.setRegionOnHopsLine,
         ),
+        const Divider(height: 1, indent: 16),
+        SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 4,
+          ),
+          secondary: const Icon(Icons.compress, size: 24),
+          title: Text(context.l10n.appSettings_showCompressionIndicator),
+          subtitle: Text(
+            context.l10n.appSettings_showCompressionIndicatorSubtitle,
+          ),
+          value: settingsService.settings.showCompressionIndicator,
+          onChanged: settingsService.setShowCompressionIndicator,
+        ),
       ],
     );
   }
@@ -496,7 +331,8 @@ class AppSettingsScreen extends StatelessWidget {
     BuildContext context,
     AppSettingsService settingsService,
   ) {
-    final autoRouteEnabled = settingsService.settings.autoRouteRotationEnabled;
+    final settings = settingsService.settings;
+    final l10n = context.l10n;
     return Column(
       children: [
         SwitchListTile(
@@ -504,95 +340,65 @@ class AppSettingsScreen extends StatelessWidget {
             horizontal: 16,
             vertical: 4,
           ),
+          secondary: const Icon(Icons.refresh_outlined, size: 24),
+          title: Text(l10n.appSettings_clearPathOnMaxRetry),
+          subtitle: Text(l10n.appSettings_clearPathOnMaxRetrySubtitle),
+          value: settings.clearPathOnMaxRetry,
+          onChanged: (value) {
+            settingsService.setClearPathOnMaxRetry(value);
+            showDismissibleSnackBar(
+              context,
+              content: Text(
+                value
+                    ? l10n.appSettings_pathsWillBeCleared
+                    : l10n.appSettings_pathsWillNotBeCleared,
+              ),
+              duration: const Duration(seconds: 2),
+            );
+          },
+        ),
+        const Divider(height: 1, indent: 16),
+        SettingsValueSlider(
+          icon: Icons.route,
+          title: l10n.appSettings_directRetries(settings.directRetries),
+          subtitle: l10n.appSettings_directRetriesSubtitle,
+          value: settings.directRetries,
+          min: SendAttemptPlan.minDirectRetries,
+          max: SendAttemptPlan.maxDirectRetries,
+          onChanged: settingsService.setDirectRetries,
+        ),
+        const Divider(height: 1, indent: 16),
+        SettingsValueSlider(
+          icon: Icons.waves,
+          title: l10n.appSettings_floodRetries(settings.floodRetries),
+          subtitle: l10n.appSettings_floodRetriesSubtitle,
+          value: settings.floodRetries,
+          min: SendAttemptPlan.minFloodRetries,
+          max: SendAttemptPlan.maxFloodRetries,
+          onChanged: settingsService.setFloodRetries,
+        ),
+        const Divider(height: 1, indent: 16),
+        SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 4,
+          ),
           secondary: const Icon(Icons.alt_route, size: 24),
-          title: Text(context.l10n.appSettings_autoRouteRotation),
-          subtitle: Text(context.l10n.appSettings_autoRouteRotationSubtitle),
-          value: autoRouteEnabled,
+          title: Text(l10n.appSettings_autoRouteRotation),
+          subtitle: Text(l10n.appSettings_autoRouteRotationSubtitle),
+          value: settings.autoRouteRotationEnabled,
           onChanged: (value) {
             settingsService.setAutoRouteRotationEnabled(value);
             showDismissibleSnackBar(
               context,
               content: Text(
                 value
-                    ? context.l10n.appSettings_autoRouteRotationEnabled
-                    : context.l10n.appSettings_autoRouteRotationDisabled,
+                    ? l10n.appSettings_autoRouteRotationEnabled
+                    : l10n.appSettings_autoRouteRotationDisabled,
               ),
               duration: const Duration(seconds: 2),
             );
           },
-        ),
-        // AnimatedSize sub-options for auto-route rotation
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          alignment: Alignment.topCenter,
-          child: autoRouteEnabled
-              ? Container(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Divider(height: 1),
-                      ListTile(
-                        title: Text(context.l10n.appSettings_maxMessageRetries),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context
-                                  .l10n
-                                  .appSettings_maxMessageRetriesSubtitle,
-                            ),
-                            Slider(
-                              value: settingsService.settings.maxMessageRetries
-                                  .toDouble(),
-                              min: 2,
-                              max: 10,
-                              divisions: 8,
-                              label: settingsService.settings.maxMessageRetries
-                                  .toString(),
-                              onChanged: (value) => settingsService
-                                  .setMaxMessageRetries(value.toInt()),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
-                        ),
-                        leading: const Icon(Icons.restart_alt, size: 24),
-                        title: Text(
-                          context.l10n.appSettings_resetRoutingToDefault,
-                        ),
-                        subtitle: Text(
-                          context
-                              .l10n
-                              .appSettings_resetRoutingToDefaultSubtitle,
-                        ),
-                        trailing: const Icon(
-                          Icons.keyboard_arrow_right,
-                          size: 18,
-                        ),
-                        onTap: () async {
-                          await settingsService.resetRoutingSettingsToDefault();
-                          if (context.mounted) {
-                            showDismissibleSnackBar(
-                              context,
-                              content: Text(
-                                context.l10n.appSettings_routingResetToDefault,
-                              ),
-                              duration: const Duration(seconds: 2),
-                            );
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
         ),
         const Divider(height: 1, indent: 16),
         SwitchListTile(
@@ -601,60 +407,150 @@ class AppSettingsScreen extends StatelessWidget {
             vertical: 4,
           ),
           secondary: const Icon(Icons.cell_tower, size: 24),
-          title: Text(context.l10n.appSettings_channelMinHops),
-          subtitle: Text(context.l10n.appSettings_channelMinHopsSubtitle),
-          value: settingsService.settings.channelMinHopsEnabled,
+          title: Text(l10n.appSettings_channelMinHops),
+          subtitle: Text(l10n.appSettings_channelMinHopsSubtitle),
+          value: settings.channelMinHopsEnabled,
           onChanged: settingsService.setChannelMinHopsEnabled,
         ),
-        if (settingsService.settings.channelMinHopsEnabled) ...[
-          ListTile(
-            title: Text(
-              context.l10n.appSettings_channelMinHopsCount(
-                settingsService.settings.channelMinHops,
+        SettingsReveal(
+          visible: settings.channelMinHopsEnabled,
+          children: [
+            SettingsValueSlider(
+              icon: Icons.linear_scale,
+              title: l10n.appSettings_channelMinHopsCount(
+                settings.channelMinHops,
               ),
-            ),
-            subtitle: Slider(
-              value: settingsService.settings.channelMinHops.toDouble(),
+              value: settings.channelMinHops,
               min: 1,
               max: 8,
-              divisions: 7,
-              label: settingsService.settings.channelMinHops.toString(),
-              onChanged: (value) =>
-                  settingsService.setChannelMinHops(value.toInt()),
+              onChanged: settingsService.setChannelMinHops,
             ),
-          ),
-          ListTile(
-            title: Text(
-              context.l10n.appSettings_channelMinHopsRetries(
-                settingsService.settings.channelMinHopsRetries,
+            SettingsValueSlider(
+              icon: Icons.repeat,
+              title: l10n.appSettings_channelMinHopsRetries(
+                settings.channelMinHopsRetries,
               ),
-            ),
-            subtitle: Slider(
-              value: settingsService.settings.channelMinHopsRetries.toDouble(),
+              value: settings.channelMinHopsRetries,
               min: 1,
               max: 5,
-              divisions: 4,
-              label: settingsService.settings.channelMinHopsRetries.toString(),
-              onChanged: (value) =>
-                  settingsService.setChannelMinHopsRetries(value.toInt()),
+              onChanged: settingsService.setChannelMinHopsRetries,
             ),
-          ),
-          SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-            secondary: const Icon(Icons.hub_outlined, size: 24),
-            title: Text(context.l10n.appSettings_channelMinHopsCountRepeaters),
-            subtitle: Text(
-              context.l10n.appSettings_channelMinHopsCountRepeatersSubtitle(
-                settingsService.settings.channelMinHops,
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 4,
               ),
+              secondary: const Icon(Icons.hub_outlined, size: 24),
+              title: Text(l10n.appSettings_channelMinHopsCountRepeaters),
+              subtitle: Text(
+                l10n.appSettings_channelMinHopsCountRepeatersSubtitle(
+                  settings.channelMinHops,
+                ),
+              ),
+              value: settings.channelMinHopsCountRepeaters,
+              onChanged: settingsService.setChannelMinHopsCountRepeaters,
             ),
-            value: settingsService.settings.channelMinHopsCountRepeaters,
-            onChanged: settingsService.setChannelMinHopsCountRepeaters,
+          ],
+        ),
+        const Divider(height: 1, indent: 16),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 4,
           ),
-        ],
+          leading: const Icon(Icons.restart_alt, size: 24),
+          title: Text(l10n.appSettings_resetRoutingToDefault),
+          subtitle: Text(l10n.appSettings_resetRoutingToDefaultSubtitle),
+          trailing: const Icon(Icons.keyboard_arrow_right, size: 18),
+          onTap: () async {
+            await settingsService.resetRoutingSettingsToDefault();
+            if (context.mounted) {
+              showDismissibleSnackBar(
+                context,
+                content: Text(l10n.appSettings_routingResetToDefault),
+                duration: const Duration(seconds: 2),
+              );
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRepeaterRoomContent(
+    BuildContext context,
+    AppSettingsService settingsService,
+  ) {
+    final settings = settingsService.settings;
+    final l10n = context.l10n;
+    return Column(
+      children: [
+        SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 4,
+          ),
+          secondary: const Icon(Icons.schedule, size: 24),
+          title: Text(l10n.appSettings_clockSyncAfterLogin),
+          subtitle: Text(l10n.appSettings_clockSyncAfterLoginSubtitle),
+          value: settings.clockSyncAfterLogin,
+          onChanged: settingsService.setClockSyncAfterLogin,
+        ),
+        const Divider(height: 1, indent: 16),
+        SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 4,
+          ),
+          secondary: const Icon(Icons.password, size: 24),
+          title: Text(l10n.appSettings_loginPasswordAutofocus),
+          subtitle: Text(l10n.appSettings_loginPasswordAutofocusSubtitle),
+          value: settings.loginPasswordAutofocus,
+          onChanged: settingsService.setLoginPasswordAutofocus,
+        ),
+        const Divider(height: 1, indent: 16),
+        SettingsValueSlider(
+          icon: Icons.login,
+          title: l10n.appSettings_loginAttempts(settings.loginAttempts),
+          subtitle: l10n.appSettings_loginAttemptsSubtitle,
+          value: settings.loginAttempts,
+          min: SendAttemptPlan.minLoginAttempts,
+          max: SendAttemptPlan.maxLoginAttempts,
+          onChanged: settingsService.setLoginAttempts,
+        ),
+        const Divider(height: 1, indent: 16),
+        SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 4,
+          ),
+          secondary: const Icon(Icons.settings_remote_outlined, size: 24),
+          title: Text(l10n.appSettings_autoFetchRepeaterSettings),
+          subtitle: Text(l10n.appSettings_autoFetchRepeaterSettingsSubtitle),
+          value: settings.autoFetchRepeaterSettings,
+          onChanged: settingsService.setAutoFetchRepeaterSettings,
+        ),
+        const Divider(height: 1, indent: 16),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 4,
+          ),
+          leading: const Icon(Icons.restart_alt, size: 24),
+          title: Text(l10n.appSettings_resetRepeaterRoomSettings),
+          subtitle: Text(l10n.appSettings_resetRepeaterRoomSettingsSubtitle),
+          trailing: const Icon(Icons.keyboard_arrow_right, size: 18),
+          onTap: () async {
+            await settingsService.resetRepeaterRoomSettingsToDefault();
+            if (context.mounted) {
+              showDismissibleSnackBar(
+                context,
+                content: Text(l10n.appSettings_repeaterRoomSettingsReset),
+                duration: const Duration(seconds: 2),
+              );
+            }
+          },
+        ),
       ],
     );
   }
@@ -693,15 +589,10 @@ class AppSettingsScreen extends StatelessWidget {
               : null,
         ),
         const Divider(height: 1, indent: 16),
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          leading: const Icon(Icons.link_outlined, size: 20),
-          title: Text(context.l10n.appSettings_ipfsImageLinks),
-          subtitle: Text(context.l10n.appSettings_ipfsImageLinksSubtitle),
-          trailing: const Icon(Icons.chevron_right, size: 18),
+        MeshNavTile(
+          icon: Icons.link_outlined,
+          title: context.l10n.appSettings_ipfsImageLinks,
+          subtitle: context.l10n.appSettings_ipfsImageLinksSubtitle,
           onTap: () => _showIpfsImageLinksDialog(context, settingsService),
         ),
         const Divider(height: 1, indent: 16),
@@ -726,21 +617,27 @@ class AppSettingsScreen extends StatelessWidget {
             },
           ),
         ),
-        if (settingsService.settings.imageMessagesEnabled) ...[
-          SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
+        SettingsReveal(
+          visible: settingsService.settings.imageMessagesEnabled,
+          children: [
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 4,
+              ),
+              secondary: const Icon(Icons.auto_awesome_outlined, size: 24),
+              title: Text(context.l10n.imageMessages_autoProcessTitle),
+              subtitle: Text(context.l10n.imageMessages_autoProcessSubtitle),
+              value: settingsService.settings.imageProcessAutomatically,
+              onChanged: (value) =>
+                  settingsService.setImageProcessAutomatically(value),
             ),
-            secondary: const Icon(Icons.auto_awesome_outlined, size: 24),
-            title: Text(context.l10n.imageMessages_autoProcessTitle),
-            subtitle: Text(context.l10n.imageMessages_autoProcessSubtitle),
-            value: settingsService.settings.imageProcessAutomatically,
-            onChanged: (value) =>
-                settingsService.setImageProcessAutomatically(value),
-          ),
-          _buildImageCodecModels(context),
-        ],
+            if (_imageCodecService(context) != null) ...[
+              const Divider(height: 1, indent: 16),
+              const ImageCodecModelsSection(),
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -762,166 +659,6 @@ class AppSettingsScreen extends StatelessWidget {
       context: context,
       builder: (_) => _IpfsImageLinksDialog(settingsService: settingsService),
     );
-  }
-
-  /// Model registry for image messages: the download entry point, the
-  /// downloaded weights, and — when the build simply cannot run the codec —
-  /// [ImageCodecService.unavailableReason] instead of a dead download button.
-  Widget _buildImageCodecModels(BuildContext context) {
-    final ImageCodecService codec;
-    try {
-      codec = context.watch<ImageCodecService>();
-    } on ProviderNotFoundException {
-      return const SizedBox.shrink();
-    }
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final reason = codec.unavailableReason;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.imageMessages_modelSectionTitle,
-            style: textTheme.titleSmall,
-          ),
-          const SizedBox(height: 6),
-          if (reason != null)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(MeshRadii.md),
-              ),
-              child: Text(
-                reason,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          for (final spec in imageCodecPresetModels)
-            _buildImageCodecPreset(context, codec, spec),
-          for (final model in codec.availableModels)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: const Icon(Icons.check_circle_outline, size: 24),
-              title: Text(model.name.isEmpty ? model.id : model.name),
-              subtitle: Text(_formatModelBytes(context, model.fileSizeBytes)),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, size: 24),
-                tooltip: context.l10n.imageMessages_removeModel,
-                onPressed: codec.isBusy || codec.isDownloading
-                    ? null
-                    : () => codec.removeModel(model),
-              ),
-            ),
-          if (codec.lastError != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              codec.lastError!,
-              style: textTheme.bodyMedium?.copyWith(color: scheme.error),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildImageCodecPreset(
-    BuildContext context,
-    ImageCodecService codec,
-    ImageCodecModelSpec spec,
-  ) {
-    final textTheme = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final alreadyHave = spec.hasCompleteInstalledRecord(codec.availableModels);
-    // downloadPresetModel throws StateError on a placeholder URL, deliberately,
-    // so the button must not be offerable until the weights are published.
-    final blocked = spec.urlsArePlaceholders;
-    final busy = codec.isDownloading;
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: const Icon(Icons.download_outlined, size: 24),
-            title: Text(spec.label),
-            subtitle: Text(
-              blocked
-                  ? context.l10n.imageMessages_modelNotPublished
-                  : _formatModelBytes(context, spec.totalSizeBytes),
-            ),
-            trailing: alreadyHave
-                ? Text(
-                    context.l10n.imageMessages_modelReady,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
-                : busy
-                ? TextButton(
-                    onPressed: codec.cancelDownload,
-                    child: Text(context.l10n.imageMessages_cancelDownload),
-                  )
-                : TextButton(
-                    onPressed: blocked
-                        ? null
-                        : () => _downloadImageCodecModel(context, codec, spec),
-                    child: Text(context.l10n.imageMessages_downloadModel),
-                  ),
-          ),
-          if (busy)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: LinearProgressIndicator(value: codec.downloadProgress),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _downloadImageCodecModel(
-    BuildContext context,
-    ImageCodecService codec,
-    ImageCodecModelSpec spec,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = context.l10n;
-    try {
-      await codec.downloadPresetModel(spec);
-    } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(l10n.imageMessages_downloadFailedWithError('$error')),
-        ),
-      );
-    }
-  }
-
-  String _formatModelBytes(BuildContext context, int bytes) {
-    final l10n = context.l10n;
-    if (bytes >= 1024 * 1024 * 1024) {
-      return l10n.mapCache_sizeGigabytes(
-        (bytes / (1024 * 1024 * 1024)).toStringAsFixed(2),
-      );
-    }
-    if (bytes >= 1024 * 1024) {
-      return l10n.mapCache_sizeMegabytes(
-        (bytes / (1024 * 1024)).toStringAsFixed(0),
-      );
-    }
-    if (bytes >= 1024) {
-      return l10n.mapCache_sizeKilobytes((bytes / 1024).toStringAsFixed(0));
-    }
-    return l10n.mapCache_sizeBytes('$bytes');
   }
 
   Widget _buildBatteryContent(
@@ -952,7 +689,7 @@ class AppSettingsScreen extends StatelessWidget {
                 size: 24,
                 color: scheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1982,4 +1719,206 @@ class _ScrollIntoViewOnceState extends State<_ScrollIntoViewOnce> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+class NotificationsSettingsSection extends StatefulWidget {
+  final Future<bool> Function()? hasPermission;
+  final Future<bool> Function()? requestPermission;
+
+  const NotificationsSettingsSection({
+    super.key,
+    this.hasPermission,
+    this.requestPermission,
+  });
+
+  @override
+  State<NotificationsSettingsSection> createState() =>
+      _NotificationsSettingsSectionState();
+}
+
+class _NotificationsSettingsSectionState
+    extends State<NotificationsSettingsSection>
+    with WidgetsBindingObserver {
+  bool _hasNotificationPermission = false;
+  bool _permissionCheckComplete = false;
+  int _permissionCheckGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshNotificationPermission(inInit: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant NotificationsSettingsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hasPermission != oldWidget.hasPermission) {
+      _refreshNotificationPermission();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshNotificationPermission();
+    }
+  }
+
+  Future<bool> _checkPermission() {
+    final checker = widget.hasPermission;
+    if (checker != null) return checker();
+    return NotificationService().hasNotificationPermission();
+  }
+
+  Future<bool> _requestPermission() {
+    final requester = widget.requestPermission;
+    if (requester != null) return requester();
+    return NotificationService().requestPermissions();
+  }
+
+  void _refreshNotificationPermission({bool inInit = false}) {
+    final generation = ++_permissionCheckGeneration;
+    var completedSynchronously = false;
+    var syncResult = false;
+    var isSyncWindow = true;
+    _checkPermission().then((granted) {
+      if (generation != _permissionCheckGeneration) return;
+      if (isSyncWindow && inInit) {
+        completedSynchronously = true;
+        syncResult = granted;
+        return;
+      }
+      if (!mounted) return;
+      if (_permissionCheckComplete && _hasNotificationPermission == granted) {
+        return;
+      }
+      setState(() {
+        _hasNotificationPermission = granted;
+        _permissionCheckComplete = true;
+      });
+    });
+    isSyncWindow = false;
+    if (completedSynchronously) {
+      _hasNotificationPermission = syncResult;
+      _permissionCheckComplete = true;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settingsService = context.watch<AppSettingsService>();
+    final settings = settingsService.settings;
+    final l10n = context.l10n;
+    final effectiveEnabled =
+        settings.notificationsEnabled && _hasNotificationPermission;
+    final permissionDenied =
+        _permissionCheckComplete && !_hasNotificationPermission;
+    const tilePadding = EdgeInsets.symmetric(horizontal: 16, vertical: 4);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          contentPadding: tilePadding,
+          secondary: const Icon(Icons.notifications_outlined, size: 24),
+          title: Text(l10n.appSettings_enableNotifications),
+          subtitle: Text(
+            permissionDenied
+                ? l10n.appSettings_notificationPermissionDenied
+                : l10n.appSettings_enableNotificationsSubtitle,
+          ),
+          value: effectiveEnabled,
+          onChanged: (value) async {
+            _permissionCheckGeneration++;
+            if (value) {
+              final granted = await _requestPermission();
+              if (!granted) {
+                if (!context.mounted) return;
+                setState(() {
+                  _hasNotificationPermission = false;
+                  _permissionCheckComplete = true;
+                });
+                showDismissibleSnackBar(
+                  context,
+                  content: Text(l10n.appSettings_notificationPermissionDenied),
+                  duration: const Duration(seconds: 2),
+                );
+                return;
+              }
+              if (context.mounted) {
+                setState(() {
+                  _hasNotificationPermission = true;
+                  _permissionCheckComplete = true;
+                });
+              }
+            }
+            await settingsService.setNotificationsEnabled(value);
+            if (!context.mounted) return;
+            showDismissibleSnackBar(
+              context,
+              content: Text(
+                value
+                    ? l10n.appSettings_notificationsEnabled
+                    : l10n.appSettings_notificationsDisabled,
+              ),
+              duration: const Duration(seconds: 2),
+            );
+          },
+        ),
+        SettingsReveal(
+          visible: effectiveEnabled,
+          children: [
+            SwitchListTile(
+              contentPadding: tilePadding,
+              secondary: const Icon(Icons.message_outlined, size: 24),
+              title: Text(l10n.appSettings_messageNotifications),
+              subtitle: Text(l10n.appSettings_messageNotificationsSubtitle),
+              value: settings.notifyOnNewMessage,
+              onChanged: settingsService.setNotifyOnNewMessage,
+            ),
+            const Divider(height: 1, indent: 16),
+            SwitchListTile(
+              contentPadding: tilePadding,
+              secondary: const Icon(Icons.forum_outlined, size: 24),
+              title: Text(l10n.appSettings_channelMessageNotifications),
+              subtitle: Text(
+                l10n.appSettings_channelMessageNotificationsSubtitle,
+              ),
+              value: settings.notifyOnNewChannelMessage,
+              onChanged: settingsService.setNotifyOnNewChannelMessage,
+            ),
+            const Divider(height: 1, indent: 16),
+            SwitchListTile(
+              contentPadding: tilePadding,
+              secondary: const Icon(Icons.cell_tower, size: 24),
+              title: Text(l10n.appSettings_advertisementNotifications),
+              subtitle: Text(
+                l10n.appSettings_advertisementNotificationsSubtitle,
+              ),
+              value: settings.notifyOnNewAdvert,
+              onChanged: settingsService.setNotifyOnNewAdvert,
+            ),
+            if (PlatformInfo.isAndroid) ...[
+              const Divider(height: 1, indent: 16),
+              ListTile(
+                contentPadding: tilePadding,
+                leading: const Icon(Icons.battery_saver_outlined, size: 24),
+                title: Text(l10n.appSettings_batteryOptimization),
+                subtitle: Text(l10n.appSettings_batteryOptimizationSubtitle),
+                trailing: const Icon(Icons.open_in_new, size: 24),
+                onTap: BackgroundService.openBatteryOptimizationSettings,
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
 }

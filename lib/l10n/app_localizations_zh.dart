@@ -175,9 +175,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get common_interval => '间隔';
 
   @override
-  String get scanner_title => '连接设备';
-
-  @override
   String get connectionChoiceUsbLabel => 'USB';
 
   @override
@@ -185,9 +182,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connectionChoiceTcpLabel => 'TCP';
-
-  @override
-  String get tcpScreenTitle => '通过 TCP 连接';
 
   @override
   String get tcpHostLabel => 'IP地址';
@@ -200,14 +194,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tcpPortHint => '5000';
-
-  @override
-  String get tcpStatus_notConnected => '输入目标地址，然后连接';
-
-  @override
-  String tcpStatus_connectingTo(String endpoint) {
-    return '连接到 $endpoint...';
-  }
 
   @override
   String get tcpErrorHostRequired => '需要提供IP地址。';
@@ -227,9 +213,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get usbScreenTitle => '通过USB连接';
-
-  @override
   String get usbScreenSubtitle => '选择已检测到的串行设备，并直接连接到您的 MeshCore 节点。';
 
   @override
@@ -240,6 +223,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get usbScreenEmptyState => '未找到任何 USB 设备。请插入一个，然后刷新。';
+
+  @override
+  String get usbScreenEmptyStateAuto => '未找到任何 USB 设备。请插入一个，它会显示在这里。';
 
   @override
   String get usbErrorPermissionDenied => '拒绝了USB权限。';
@@ -279,12 +265,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get usbFallbackDeviceName => 'Web 串流设备';
-
-  @override
-  String get usbStatus_notConnected => '选择一个 USB 设备';
-
-  @override
-  String get usbStatus_connecting => '连接USB设备...';
 
   @override
   String get usbStatus_searching => '正在搜索 USB 设备...';
@@ -381,7 +361,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_export => '导出';
 
   @override
-  String get settings_exportSubtitle => '将联系人和中继站导出为 GPX';
+  String get settings_exportData => '导出数据';
+
+  @override
+  String get settings_exportSubtitle => '书签和联系人位置';
 
   @override
   String get backupRestore_title => '备份与恢复';
@@ -496,7 +479,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupRestore_discoveredContactsDescription => '已发现的联系人及其保存的详细信息';
 
   @override
-  String get backupRestore_bookmarks => 'Bookmarks';
+  String get backupRestore_bookmarks => '书签';
 
   @override
   String get backupRestore_channels => '频道';
@@ -520,9 +503,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupRestore_missingModelsTitle => '模型未下载';
 
   @override
-  String backupRestore_missingModelsMessage(String models) {
-    return '恢复的设置所选用的模型在此设备上不可用：\n$models\n\n现在下载吗？';
-  }
+  String get backupRestore_missingModelsMessage => '恢复的设置所选用的模型在此设备上不可用。现在下载吗？';
 
   @override
   String get backupRestore_downloadModels => '下载模型';
@@ -564,6 +545,44 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_nodeNameHint => '请输入节点名称';
 
   @override
+  String get nodeName_info => '名称每占用 1 字节，频道消息可用空间就少 1 字节。中文字符和表情符号每个占用多个字节。';
+
+  @override
+  String get nodeName_messageLength => '消息长度';
+
+  @override
+  String get nodeName_channelMessages => '频道消息';
+
+  @override
+  String get nodeName_channelMessagesSubtitle => '因名称而减少';
+
+  @override
+  String get nodeName_directMessages => '私信';
+
+  @override
+  String get nodeName_directMessagesSubtitle => '不受名称影响';
+
+  @override
+  String nodeName_bytesAvailable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '可用 $count 字节',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String nodeName_bytesOver(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '超出上限 $count 字节',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settings_nodeNameUpdated => '节点名称已更新';
 
   @override
@@ -571,6 +590,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_radioSettingsSubtitle => '频率、功率、扩频因子';
+
+  @override
+  String get settings_unsavedChangesMessage => '你有尚未保存到无线电的更改。';
 
   @override
   String get settings_radioSettingsUpdated => '无线电设置已更新';
@@ -663,6 +685,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_locationSubtitle => 'GPS 坐标';
 
   @override
+  String get location_coordinates => '坐标';
+
+  @override
+  String get location_coordinatesDescription =>
+      '你的节点位置。显示在地图上，并在分享位置时使用。在隐私设置中开启“广播位置”后，也会包含在广播中。';
+
+  @override
+  String get location_pickOnMap => '在地图上选择';
+
+  @override
+  String get locationPicker_hint => '拖动地图或点击以放置标记。';
+
+  @override
+  String get locationPicker_useLocation => '使用此位置';
+
+  @override
   String get settings_locationUpdated => '位置和 GPS 设置已更新';
 
   @override
@@ -675,10 +713,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_locationGPSEnable => '启用 GPS';
 
   @override
-  String get settings_locationGPSEnableSubtitle => '启用 GPS 以自动更新位置。';
+  String get settings_locationGPSEnableSubtitle => '通过无线电的 GPS 持续更新位置。';
 
   @override
-  String get settings_locationIntervalSec => 'GPS 间隔（秒）';
+  String get settings_locationIntervalSec => '更新间隔（秒）';
+
+  @override
+  String get settings_locationIntervalHelper => '60 至 86399 秒';
 
   @override
   String get settings_locationIntervalInvalid => '间隔时间必须至少为 60 秒，但不超过 86400 秒。';
@@ -714,7 +755,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_privacy => '隐私设置';
 
   @override
-  String get settings_privacySubtitle => '控制要共享的信息。';
+  String get settings_privacySubtitle => '控制要共享的信息';
 
   @override
   String get settings_privacySettingsDescription => '选择您的设备与他人共享的信息。';
@@ -739,7 +780,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_telemetryPerContactHint =>
-      '要允许某个联系人，请打开其聊天并从菜单中选择“联系人设置”。';
+      '要允许特定联系人，请打开其聊天并从菜单中选择“联系人设置”。';
 
   @override
   String get settings_advertLocation => '广播位置';
@@ -758,7 +799,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_multiAck => '多重ACK';
 
   @override
-  String get settings_multiAckSubtitle => '发送额外的 ACK 以提高送达率；会占用更多空中时间';
+  String get settings_multiAckSubtitle =>
+      '当确认（ACK）经直连路径返回时，发送 2 次确认，而不是 1 次。更可靠，但会占用更多空中时间。';
 
   @override
   String get settings_telemetryModeUpdated => '遥测模式已更新';
@@ -770,7 +812,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_deleteAllPaths => '删除所有路径';
 
   @override
-  String get settings_deleteAllPathsSubtitle => '清除联系人中的所有路径数据。';
+  String get settings_deleteAllPathsSubtitle => '清除应用中所有联系人的路径历史';
+
+  @override
+  String get settings_allPathsDeleted => '路径已删除';
+
+  @override
+  String get settings_contactsRefreshed => '联系人已刷新';
+
+  @override
+  String get settings_rebootSent => '已发送重启命令。无线电将断开连接。';
 
   @override
   String get settings_sendAdvertisement => '发送广播';
@@ -788,7 +839,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_syncTimeSubtitle => '将设备时钟设置为与手机时间一致';
 
   @override
-  String get settings_timeSynchronized => '时间已同步';
+  String get settings_timeSent => '时间已发送到无线电';
+
+  @override
+  String get settings_radioNoReply => '无线电无响应';
 
   @override
   String get settings_refreshContacts => '刷新联系人';
@@ -824,12 +878,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_about => '关于';
 
   @override
-  String settings_aboutVersion(String version) {
-    return 'MeshCore Open v$version';
-  }
+  String get settings_aboutTheApp => '关于应用';
 
   @override
-  String get settings_aboutLegalese => '2026 MeshCore 开源项目';
+  String settings_aboutLegalese(String year) {
+    return '$year MeshCore 开源项目';
+  }
 
   @override
   String get settings_aboutDescription =>
@@ -838,6 +892,24 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get settings_aboutOpenMeteoAttribution =>
       'LOS 高程数据:Open-Meteo (CC BY 4.0)';
+
+  @override
+  String get about_project => '项目';
+
+  @override
+  String get about_sourceCode => '源代码';
+
+  @override
+  String get about_license => '许可证';
+
+  @override
+  String get about_openSourceLicenses => '开源许可证';
+
+  @override
+  String get about_credits => '致谢';
+
+  @override
+  String get about_contributors => '贡献者';
 
   @override
   String get settings_infoName => '名称';
@@ -873,20 +945,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_presets => '预设';
 
   @override
-  String get settings_presetCustom => '自定义';
+  String get settings_radioParameters => '参数';
 
   @override
-  String get settings_radioMatchWarning =>
-      '你通信的所有节点必须使用相同的频率、带宽和扩频因子。编码速率（CR）可以不同。';
+  String get settings_presetCustom => '自定义';
 
   @override
   String get settings_frequency => '频率 (MHz)';
 
   @override
-  String get settings_frequencyHelper => '300.0 - 2500.0';
+  String get settings_frequencyHelper => '150.0 - 2500.0 MHz';
 
   @override
-  String get settings_frequencyInvalid => '无效频率范围（300-2500 MHz）';
+  String get settings_frequencyInvalid => '无效频率范围（150-2500 MHz）';
 
   @override
   String get settings_bandwidth => '带宽';
@@ -909,15 +980,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_txPowerInvalid => '无效的发射功率（0-22 dBm）';
 
   @override
-  String get settings_clientRepeat => '离网重复';
+  String get settings_clientRepeat => '离网中继模式';
+
+  @override
+  String get settings_clientRepeatDescription =>
+      '允许此设备转发数据包。适用于没有中继器覆盖的地区。\n\n此模式只能使用少数几个特定频率。一旦开启，很可能会与更大范围的网状网络断开连接。所有相互通信的节点必须使用相同的频率、带宽和扩频因子（SF）。只有编码速率（CR）可以不同。';
+
+  @override
+  String get settings_clientRepeatSwitch => '中继模式';
+
+  @override
+  String get settings_clientRepeatNote =>
+      '注意：关闭后将恢复为之前的频率。如果之后无法连接到网状网络，请检查预设/参数。';
 
   @override
   String settings_clientRepeatFrequencyNote(String freq) {
     return '为离网重复设置的频率：$freq MHz';
   }
-
-  @override
-  String get settings_clientRepeatSubtitle => '允许此设备重复发送网状数据包给其他设备';
 
   @override
   String get settings_clientRepeatFreqWarning =>
@@ -1240,7 +1319,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_pathHashModeHelper =>
-      '此无线电发送的泛洪数据包在路径中记录的每个节点 ID 的大小：1 字节（256 个 ID，最多 64 跳）、2 字节（6.5 万个 ID，最多 32 跳）、3 字节（1600 万个 ID，最多 21 跳）。ID 越大冲突越少，但固件低于 v1.14 的中继器会丢弃带 2 或 3 字节 ID 的数据包。';
+      '此无线电发送的泛洪数据包路径中记录的每个节点 ID 的大小：\n\n- 1 字节：256 个唯一 ID，最多 64 跳。\"ab\"。\n- 2 字节：6.5 万个唯一 ID，最多 32 跳。\"ab12\"。\n- 3 字节：1600 万个唯一 ID，最多 21 跳。\"ab12cd\"。\n\nID 越长冲突越少，但固件早于 v1.14 的中继器会丢弃使用 2 字节和 3 字节 ID 的数据包。';
 
   @override
   String settings_requiresFirmware(String version) {
@@ -1298,6 +1377,13 @@ class AppLocalizationsZh extends AppLocalizations {
       '将频道消息的地区与跳数显示在同一行，而不是在其下方。';
 
   @override
+  String get appSettings_showCompressionIndicator => '压缩标记';
+
+  @override
+  String get appSettings_showCompressionIndicatorSubtitle =>
+      '在使用 SMAZ 压缩的消息上显示图标。';
+
+  @override
   String get appSettings_notifications => '通知';
 
   @override
@@ -1347,10 +1433,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSettings_clearPathOnMaxRetry => '达到最大重试次数时清除路径';
 
   @override
-  String get appSettings_clearPathOnMaxRetrySubtitle => '在5次发送失败后重置联系路径。';
+  String get appSettings_clearPathOnMaxRetrySubtitle =>
+      '所有发送尝试都失败后，重置联系人已保存的路径';
 
   @override
-  String get appSettings_pathsWillBeCleared => '5次失败后将重新路由';
+  String get appSettings_pathsWillBeCleared => '所有发送尝试失败后将清除路径';
 
   @override
   String get appSettings_pathsWillNotBeCleared => '路径不会自动清除';
@@ -1359,7 +1446,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSettings_autoRouteRotation => '自动路径轮换';
 
   @override
-  String get appSettings_autoRouteRotationSubtitle => '在最佳路径和泛洪模式之间切换';
+  String get appSettings_autoRouteRotationSubtitle =>
+      '每次直接尝试换一条已知路由。之后的尝试使用 Flood。关闭后保持联系人的当前路径。';
 
   @override
   String get appSettings_autoRouteRotationEnabled => '自动路径轮换已启用';
@@ -1372,6 +1460,58 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appSettings_maxMessageRetriesSubtitle => '在将消息标记为失败之前，允许尝试的次数';
+
+  @override
+  String appSettings_directRetries(int count) {
+    return '直接尝试：$count';
+  }
+
+  @override
+  String get appSettings_directRetriesSubtitle => '尝试已知路由的次数。关闭自动路径轮换后仍然可以设置。';
+
+  @override
+  String appSettings_floodRetries(int count) {
+    return 'Flood 尝试：$count';
+  }
+
+  @override
+  String get appSettings_floodRetriesSubtitle =>
+      '使用 Flood 的次数。Flood 占用更多空中时间。开启轮换时，这些尝试排在直接尝试之后。';
+
+  @override
+  String appSettings_loginAttempts(int count) {
+    return '登录尝试：$count';
+  }
+
+  @override
+  String get appSettings_loginAttemptsSubtitle => '登录中继或房间服务器时，放弃前的尝试次数。';
+
+  @override
+  String get appSettings_repeatersAndRooms => '中继和房间';
+
+  @override
+  String get appSettings_clockSyncAfterLogin => '登录时同步中继时钟';
+
+  @override
+  String get appSettings_clockSyncAfterLoginSubtitle =>
+      '成功登录中继后会发送 clock sync。每个中继仍可选择默认、开或关。';
+
+  @override
+  String get appSettings_loginPasswordAutofocus => '聚焦密码框';
+
+  @override
+  String get appSettings_loginPasswordAutofocusSubtitle =>
+      '打开中继或房间登录时，如果密码为空，光标会进入密码框。关闭后，在你点按该框之前对话框保持可见。';
+
+  @override
+  String get appSettings_resetRepeaterRoomSettings => '将中继和房间设置重置为默认';
+
+  @override
+  String get appSettings_resetRepeaterRoomSettingsSubtitle =>
+      '恢复这一节的设置。保存在各个中继上的选择保持不变。';
+
+  @override
+  String get appSettings_repeaterRoomSettingsReset => '中继和房间设置已重置';
 
   @override
   String get appSettings_ipfsImageLinks => 'IPFS 提供商配置';
@@ -1713,7 +1853,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contacts_noMembers => '暂无成员';
 
   @override
+  String contacts_groupCurrentMembers(int count) {
+    return '当前成员（$count）';
+  }
+
+  @override
+  String get contacts_groupAddContacts => '添加联系人';
+
+  @override
+  String contacts_groupRemoveMember(String name) {
+    return '将 $name 移出群聊';
+  }
+
+  @override
+  String contacts_groupAddMember(String name) {
+    return '将 $name 加入群聊';
+  }
+
+  @override
   String get contacts_lastSeenNow => '刚刚';
+
+  @override
+  String get contacts_lastSeenNever => '尚未收到';
 
   @override
   String contacts_lastSeenMinsAgo(int minutes) {
@@ -1892,15 +2053,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String channels_editChannelTitle(int index) {
     return '编辑频道 $index';
   }
-
-  @override
-  String get channels_smazCompression => 'SMAZ 压缩';
-
-  @override
-  String get channels_cyr2latCompression => 'Cyr2Lat 压缩';
-
-  @override
-  String get channels_cyr2latCompressionDscr => '发送时将一些西里尔字符替换为拉丁字符。';
 
   @override
   String get channels_cyr2latSettingsHeading => 'Cyr2Lat 設定';
@@ -2142,28 +2294,43 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chat_messageDeleted => '消息已删除';
 
   @override
-  String get chat_bookmark => 'Bookmark';
+  String get chat_bookmark => '添加书签';
 
   @override
-  String get chat_removeBookmark => 'Remove bookmark';
+  String get chat_removeBookmark => '移除书签';
 
   @override
-  String get chat_showBookmarks => 'Show bookmarks';
+  String get chat_showBookmarks => '显示书签';
 
   @override
-  String get bookmarks_title => 'Bookmarks';
+  String get bookmarks_title => '书签';
 
   @override
-  String get bookmarks_empty => 'No bookmarked messages';
+  String get bookmarks_empty => '没有已加书签的消息';
 
   @override
-  String get bookmarks_channel => 'Channel';
+  String get bookmarks_channel => '频道';
 
   @override
-  String get bookmarks_contact => 'Contact';
+  String get bookmarks_contact => '联系人';
 
   @override
-  String get bookmarks_remove => 'Remove bookmark';
+  String get bookmarks_remove => '移除书签';
+
+  @override
+  String get bookmarks_removeConfirmTitle => 'Remove Bookmark';
+
+  @override
+  String get bookmarks_removeConfirmMessage =>
+      'Remove this message from your bookmarks?';
+
+  @override
+  String get bookmarks_removeSelectedConfirmTitle => 'Remove Bookmarks';
+
+  @override
+  String bookmarks_removeSelectedConfirmMessage(int count) {
+    return 'Remove $count messages from your bookmarks?';
+  }
 
   @override
   String get chat_selectMessages => '选择消息';
@@ -2293,6 +2460,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chat_reply => '回复';
+
+  @override
+  String get chat_resend => '重新发送';
+
+  @override
+  String get chat_resendSelectedTitle => 'Resend messages?';
+
+  @override
+  String chat_resendSelectedConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Resend $count selected outgoing messages to this contact?',
+      one: 'Resend 1 selected outgoing message to this contact?',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get chat_addReaction => '添加表情';
@@ -2546,7 +2730,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pathEditor_hexLabel => '十六进制前缀';
 
   @override
-  String get pathEditor_hexHelper => '每跳使用两个十六进制字符，用逗号分隔。';
+  String pathEditor_hexHelper(int count) {
+    return '每跳使用$count个十六进制字符，用逗号分隔。';
+  }
 
   @override
   String pathEditor_invalidTokens(String tokens) {
@@ -2585,9 +2771,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chat_publicKey => '公钥';
-
-  @override
-  String get chat_compressOutgoingMessages => '压缩发送的消息';
 
   @override
   String get chat_floodForced => '泛洪（强制）';
@@ -3306,7 +3489,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get repeater_clockSyncAfterLogin => '登录后，自动同步时钟';
 
   @override
-  String get repeater_clockSyncAfterLoginSubtitle => '在成功登录后，自动发送“时钟同步”指令。';
+  String get repeater_clockSyncAfterLoginSubtitle =>
+      '默认跟随应用设置里的“中继和房间”。开和关只作用于这个中继。';
+
+  @override
+  String get repeater_clockSyncDefault => '默认';
+
+  @override
+  String get repeater_clockSyncOn => '开';
+
+  @override
+  String get repeater_clockSyncOff => '关';
 
   @override
   String get repeater_statusTitle => '转发节点状态';
@@ -3629,7 +3822,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get repeater_advancedSettingsSubtitle => '高级操作员使用的调节旋钮';
 
   @override
-  String get repeater_pathHashMode => '路径哈希模式';
+  String get repeater_pathHashMode => 'ID 哈希大小';
 
   @override
   String get repeater_pathHashModeHelper =>
@@ -5227,35 +5420,34 @@ class AppLocalizationsZh extends AppLocalizations {
       'MeshCore Open 未在运行。请打开它并再次发送回复。';
 
   @override
-  String get settings_exportBookmarks => 'Export bookmarks to Markdown';
+  String get export_messagesTitle => '消息';
 
   @override
-  String get settings_exportBookmarksSubtitle =>
-      'Share or save bookmarked messages as a Markdown file.';
+  String get export_messagesDescription => '已加书签的消息，保存为 Markdown 文件。';
 
   @override
-  String get settings_exportBookmarksSuccess => 'Bookmarks exported.';
+  String get export_locationsTitle => '联系人位置';
 
   @override
-  String get settings_exportBookmarksNoBookmarks => 'No bookmarks to export.';
+  String get export_locationsDescription => '位置已知的联系人，保存为 GPX 文件，供地图应用使用。';
 
   @override
-  String get settings_gpxExportRepeaters => '导出转发节点/房间服务器到 GPX';
+  String get settings_exportBookmarks => '书签';
 
   @override
-  String get settings_gpxExportRepeatersSubtitle => '导出带位置的转发节点/房间服务器到 GPX 文件';
+  String get settings_exportBookmarksSuccess => '书签已导出。';
 
   @override
-  String get settings_gpxExportContacts => '导出伙伴到 GPX';
+  String get settings_exportBookmarksNoBookmarks => '没有可导出的书签。';
 
   @override
-  String get settings_gpxExportContactsSubtitle => '导出带位置的伙伴到 GPX 文件';
+  String get settings_gpxExportRepeaters => '转发节点和房间';
 
   @override
-  String get settings_gpxExportAll => '导出所有联系人到 GPX';
+  String get settings_gpxExportContacts => '用户 / 伴侣设备';
 
   @override
-  String get settings_gpxExportAllSubtitle => '导出所有带位置的联系人到 GPX 文件';
+  String get settings_gpxExportAll => '所有联系人';
 
   @override
   String get settings_gpxExportSuccess => 'GPX 文件导出成功';
@@ -5305,48 +5497,59 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contactsSettings_title => '联系人设置';
 
   @override
-  String get contactsSettings_autoAddTitle => '自动发现';
+  String get contactsSettings_autoAddTitle => '自动添加联系人';
 
   @override
-  String get contactsSettings_otherTitle => '其他联系人相关设置';
+  String get contactsSettings_autoAddDescription =>
+      '将新听到的这些类型的节点添加到无线电的联系人中。其他节点可稍后在“已发现的联系人”中添加。';
 
   @override
-  String get contactsSettings_autoAddUsersTitle => '自动添加用户';
+  String get contactsSettings_otherTitle => '联系人列表上限';
 
   @override
-  String get contactsSettings_autoAddUsersSubtitle => '允许伴侣自动添加发现的用户';
+  String get contactsSettings_autoAddUsersTitle => '用户';
 
   @override
-  String get contactsSettings_autoAddRepeatersTitle => '自动添加重复器';
+  String get contactsSettings_autoAddRepeatersTitle => '转发节点';
 
   @override
-  String get contactsSettings_autoAddRepeatersSubtitle => '允许伴侣自动添加发现的重复器';
+  String get contactsSettings_autoAddRoomServersTitle => '房间服务器';
 
   @override
-  String get contactsSettings_autoAddRoomServersTitle => '自动添加房间服务器';
+  String get contactsSettings_autoAddSensorsTitle => '传感器';
 
   @override
-  String get contactsSettings_autoAddRoomServersSubtitle => '允许伴侣自动添加发现的房间服务器';
-
-  @override
-  String get contactsSettings_autoAddSensorsTitle => '自动添加传感器';
-
-  @override
-  String get contactsSettings_autoAddSensorsSubtitle => '允许伴侣自动添加发现的传感器';
-
-  @override
-  String get contactsSettings_overwriteOldestTitle => '覆盖最旧的';
+  String get contactsSettings_overwriteOldestTitle => '覆盖最旧的联系人';
 
   @override
   String get contactsSettings_overwriteOldestSubtitle =>
-      '当联系人列表已满时，将替换最老的非收藏联系人。';
+      '无线电的联系人列表已满时，替换最旧的非收藏联系人。';
 
   @override
-  String get contactsSettings_evictDiscoveredContactsTitle => '清除已发现的联系人';
+  String get contactsSettings_hopLimit => '跳数限制';
+
+  @override
+  String contactsSettings_hopLimitOption(int hops) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hops,
+      locale: localeName,
+      other: '$hops',
+      one: '1（仅直连）',
+      zero: '不限',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsSettings_hopLimitSubtitle =>
+      '无线电只会自动添加跳数少于此值的联系人。“已发现的联系人”中仍会保存全部。';
+
+  @override
+  String get contactsSettings_evictDiscoveredContactsTitle => '限制已发现的联系人';
 
   @override
   String contactsSettings_evictDiscoveredContactsSubtitle(int limit) {
-    return '启用后，当已发现联系人列表达到 $limit 条的上限时，应用会移除最旧的已发现联系人。';
+    return '应用将“已发现的联系人”列表限制为 $limit 条。达到上限时会移除较旧的联系人。关闭后不限数量。';
   }
 
   @override
@@ -5852,11 +6055,11 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'repeated $count times',
-      one: 'repeated once',
-      zero: 'no repeater heard',
+      other: '已转发 $count 次',
+      one: '已转发 1 次',
+      zero: '未听到转发节点',
     );
-    return 'Packet $number: $_temp0';
+    return '数据包 $number：$_temp0';
   }
 
   @override
@@ -5864,26 +6067,25 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'repeated $count times',
-      one: 'repeated once',
-      zero: 'no repeater heard',
+      other: '已转发 $count 次',
+      one: '已转发 1 次',
+      zero: '未听到转发节点',
     );
-    return 'Recovery packet: $_temp0';
+    return '恢复数据包：$_temp0';
   }
 
   @override
-  String get imageSend_preparingPreview => 'Preparing preview…';
+  String get imageSend_preparingPreview => '正在准备预览…';
 
   @override
-  String get imageSend_tryAnother => 'Try another version';
+  String get imageSend_tryAnother => '试试其他版本';
 
   @override
-  String get imageSend_versionsHint =>
-      'Each version is reconstructed a little differently. Pick the one that looks most like your photo.';
+  String get imageSend_versionsHint => '每个版本的还原方式略有不同。请选择最接近原照片的一个。';
 
   @override
   String imageSend_versionLabel(int number) {
-    return 'Version $number';
+    return '版本 $number';
   }
 
   @override
@@ -5891,8 +6093,8 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count packets',
-      one: '1 packet',
+      other: '$count 个数据包',
+      one: '1 个数据包',
     );
     return '$_temp0';
   }
@@ -6561,13 +6763,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSettings_routingSection => '路由';
 
   @override
-  String get appSettings_resetRoutingToDefault => '将路由算法重置为默认值';
+  String get appSettings_resetRoutingToDefault => '将路由设置重置为默认值';
 
   @override
-  String get appSettings_resetRoutingToDefaultSubtitle => '将路由算法设置恢复为出厂默认值';
+  String get appSettings_resetRoutingToDefaultSubtitle => '将本部分的路由设置恢复为默认值';
 
   @override
-  String get appSettings_routingResetToDefault => '路由算法设置已重置为默认值';
+  String get appSettings_routingResetToDefault => '路由设置已重置为默认值';
 
   @override
   String get appSettings_imageMessagesSection => '图片消息';
@@ -6670,9 +6872,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String community_shortId(String id) {
     return 'ID:$id…';
   }
-
-  @override
-  String get tcpSectionTitle => 'TCP / IP';
 
   @override
   String get tcpConnectedToHeader => '已连接到';
@@ -7167,4 +7366,526 @@ class AppLocalizationsZh extends AppLocalizations {
   String bbs_progressResuming(int received) {
     return 'Poor connection, continuing from $received messages…';
   }
+
+  @override
+  String get modelDownload_notDownloaded => '未下载';
+
+  @override
+  String get modelDownload_downloading => '正在下载';
+
+  @override
+  String get modelDownload_active => '当前使用';
+
+  @override
+  String get modelDownload_failed => '下载失败';
+
+  @override
+  String get modelDownload_incomplete => '不完整';
+
+  @override
+  String get modelDownload_verifying => '正在校验下载';
+
+  @override
+  String get modelDownload_useModel => '使用此模型';
+
+  @override
+  String modelDownload_removeFailed(String error) {
+    return '无法移除模型：$error';
+  }
+
+  @override
+  String modelDownload_progress(String current, String total, String percent) {
+    return '$current / $total MB ($percent%)';
+  }
+
+  @override
+  String get chatCompression_title => '压缩';
+
+  @override
+  String chatCompression_label(String mode) {
+    return '压缩：$mode';
+  }
+
+  @override
+  String get chatCompression_off => '关闭';
+
+  @override
+  String get chatCompression_smaz => 'SMAZ';
+
+  @override
+  String get chatCompression_cyr2lat => 'Cyr2Lat';
+
+  @override
+  String get chatCompression_sheetSubtitle => '适用于你在此聊天中发送的消息。保存在本机。';
+
+  @override
+  String get chatCompression_offDescription => '不压缩。按输入内容原样发送，所有应用都能读取，但不节省字节。';
+
+  @override
+  String get chatCompression_smazDescription =>
+      '针对短文本的无损压缩。接收方的应用必须支持 SMAZ，否则其他应用会显示无法阅读的“s:…”文本。仅在能缩小消息时才会使用，因此并非每条消息都会被压缩。';
+
+  @override
+  String get chatCompression_cyr2latDescription =>
+      '非无损。会把部分西里尔字母替换为外形相似的拉丁字母（А→A、З→3）以节省字节。无需解码，在任何应用中都能阅读，但实际字符会改变，包括你在此发送的消息。复制、搜索和技术性文本可能受到影响。效果取决于所选配置。';
+
+  @override
+  String get chatCompression_profile => 'Cyr2Lat 配置';
+
+  @override
+  String get chatCompression_noStorageId => '此频道从无线电同步完成之前，无法更改压缩设置。';
+
+  @override
+  String get chatCompression_saveFailed => '无法保存压缩设置。当前显示的是已保存的设置。';
+
+  @override
+  String get messageMeta_smazCompressed => '已 SMAZ 压缩';
+
+  @override
+  String get addContact_title => '添加联系人';
+
+  @override
+  String get addContact_infoBanner => '如果你知道想联系对象的公钥，无需等待对方广播，即可手动添加。';
+
+  @override
+  String get addContact_contactType => '联系人类型';
+
+  @override
+  String get addContact_name => '名称';
+
+  @override
+  String get addContact_nameRequired => '请输入名称';
+
+  @override
+  String get addContact_publicKeyHex => '公钥（十六进制）';
+
+  @override
+  String get addContact_publicKeyRequired => '请输入公钥';
+
+  @override
+  String get addContact_publicKeyInvalid => '公钥必须为 64 个十六进制字符（32 字节）';
+
+  @override
+  String get addContact_clipboardKeyLoaded => '已填入公钥。请选择联系人类型、输入名称，然后点按保存。';
+
+  @override
+  String get addContact_fromDiscovered => '从已发现的联系人添加';
+
+  @override
+  String get addContact_saveFailed => '添加联系人失败。';
+
+  @override
+  String get coordinateMap_title => '位置';
+
+  @override
+  String get coordinate_copyLocation => '复制位置';
+
+  @override
+  String get coordinate_openInMaps => '在地图中打开';
+
+  @override
+  String get coordinate_copied => '位置已复制';
+
+  @override
+  String get chess_menuGames => '国际象棋对局';
+
+  @override
+  String chess_menuGamesCount(int count) {
+    return '国际象棋对局 ($count)';
+  }
+
+  @override
+  String get chess_sheetTitle => '国际象棋';
+
+  @override
+  String get chess_sectionNewGame => '新对局';
+
+  @override
+  String get chess_sectionYourGames => '我的对局';
+
+  @override
+  String get chess_sectionInvites => '公开邀请';
+
+  @override
+  String get chess_sectionLive => '进行中的对局';
+
+  @override
+  String get chess_sectionFinished => '已结束';
+
+  @override
+  String get chess_newChallenge => '挑战某人';
+
+  @override
+  String get chess_newChallengeSubtitle => '从此频道最近发言的人中选择';
+
+  @override
+  String get chess_newOpenInvite => '发布公开邀请';
+
+  @override
+  String get chess_newOpenInviteSubtitle => '此频道中的任何人都可以接受';
+
+  @override
+  String get chess_emptyTitle => '还没有对局';
+
+  @override
+  String get chess_emptySubtitle => '挑战某人或发布公开邀请。频道中的任何人都可以观战。';
+
+  @override
+  String chess_vs(String white, String black) {
+    return '$white 对 $black';
+  }
+
+  @override
+  String get chess_unknownPlayer => '未知';
+
+  @override
+  String chess_rowChallenge(String inviter, String target) {
+    return '$inviter 向 $target 发起了挑战';
+  }
+
+  @override
+  String get chess_rowYourOpenInvite => '你的公开邀请';
+
+  @override
+  String chess_rowYourChallenge(String name) {
+    return '你向 $name 发起了挑战';
+  }
+
+  @override
+  String chess_rowInviteFrom(String name) {
+    return '与 $name 的对局';
+  }
+
+  @override
+  String get chess_rowStarting => '等待对局开始';
+
+  @override
+  String chess_rowMoveTurn(int number, String turn) {
+    return '第 $number 步 · $turn';
+  }
+
+  @override
+  String chess_rowOpenInvite(String name) {
+    return '$name 正在寻找对手';
+  }
+
+  @override
+  String chess_rowChallengedYou(String name) {
+    return '$name 向你发起了挑战';
+  }
+
+  @override
+  String chess_rowInviteDetails(String deadline) {
+    return '每步用时: $deadline';
+  }
+
+  @override
+  String get chess_accept => '接受';
+
+  @override
+  String get chess_decline => '拒绝';
+
+  @override
+  String get chess_remove => '移除';
+
+  @override
+  String get chess_cancelInvite => '取消邀请';
+
+  @override
+  String get chess_cancelInviteTitle => '取消此邀请？';
+
+  @override
+  String get chess_sendFailed => '无法发送。请检查无线电连接。';
+
+  @override
+  String chess_challengeSent(String name) {
+    return '已向 $name 发送挑战';
+  }
+
+  @override
+  String get chess_inviteSent => '公开邀请已发布';
+
+  @override
+  String get chess_pickOpponent => '选择挑战对象';
+
+  @override
+  String get chess_noRecentSenders => '此频道最近没有人发言。';
+
+  @override
+  String get chess_deadlineLabel => '每步用时';
+
+  @override
+  String get chess_deadlineNone => '不限时';
+
+  @override
+  String get chess_deadline15m => '15 分钟';
+
+  @override
+  String get chess_deadline1h => '1 小时';
+
+  @override
+  String get chess_deadline6h => '6 小时';
+
+  @override
+  String get chess_deadline1d => '1 天';
+
+  @override
+  String get chess_deadline3d => '3 天';
+
+  @override
+  String get chess_colourLabel => '你的颜色';
+
+  @override
+  String get chess_colourRandom => '随机';
+
+  @override
+  String get chess_colourWhite => '白方';
+
+  @override
+  String get chess_colourBlack => '黑方';
+
+  @override
+  String get chess_sendChallenge => '发送挑战';
+
+  @override
+  String get chess_postInvite => '发布邀请';
+
+  @override
+  String get chess_gameGone => '此对局已不可用。';
+
+  @override
+  String chess_playerYou(String name) {
+    return '$name (你)';
+  }
+
+  @override
+  String get chess_toMoveChip => '该走棋';
+
+  @override
+  String get chess_statusYourMove => '轮到你了';
+
+  @override
+  String chess_statusWaiting(String name) {
+    return '等待 $name';
+  }
+
+  @override
+  String chess_statusToMove(String name) {
+    return '轮到 $name';
+  }
+
+  @override
+  String chess_statusTimeLeft(String time) {
+    return '本步剩余 $time';
+  }
+
+  @override
+  String get chess_statusOverdue => '本步用时已到';
+
+  @override
+  String chess_statusDrawOffered(String name) {
+    return '$name 提议和棋';
+  }
+
+  @override
+  String get chess_statusUnknownPosition => '下一步走棋后将显示棋盘。';
+
+  @override
+  String get chess_statusUnverified => '尚未确认对局双方。请求更新以进行确认。';
+
+  @override
+  String get chess_statusPlayersUnchecked => '对局双方未确认：这部手机没有收到邀请。';
+
+  @override
+  String get chess_statusMoveUnconfirmed => '你的这一步可能没有发出。请点按“请求更新”重新发送。';
+
+  @override
+  String get chess_actionResign => '认输';
+
+  @override
+  String get chess_actionOfferDraw => '提议和棋';
+
+  @override
+  String get chess_actionAcceptDraw => '接受和棋';
+
+  @override
+  String get chess_actionClaimTimeout => '超时判胜';
+
+  @override
+  String get chess_actionNudge => '请求更新';
+
+  @override
+  String get chess_actionNudgeTooltip => '请对局双方重新发送最新一步';
+
+  @override
+  String get chess_resignConfirmTitle => '认输并结束此对局？';
+
+  @override
+  String get chess_resignConfirmBody => '对手将获胜。';
+
+  @override
+  String get chess_movesTitle => '棋谱';
+
+  @override
+  String get chess_noMovesYet => '还没有走棋';
+
+  @override
+  String get chess_movesMissed => '(缺失)';
+
+  @override
+  String get chess_promoteTitle => '升变为';
+
+  @override
+  String get chess_pieceQueen => '后';
+
+  @override
+  String get chess_pieceRook => '车';
+
+  @override
+  String get chess_pieceBishop => '象';
+
+  @override
+  String get chess_pieceKnight => '马';
+
+  @override
+  String get chess_pieceKing => '王';
+
+  @override
+  String get chess_piecePawn => '兵';
+
+  @override
+  String chess_squareWhitePiece(String square, String piece) {
+    return '$square：白$piece';
+  }
+
+  @override
+  String chess_squareBlackPiece(String square, String piece) {
+    return '$square：黑$piece';
+  }
+
+  @override
+  String get chess_resultDraw => '和棋';
+
+  @override
+  String chess_resultWon(String name) {
+    return '$name 获胜';
+  }
+
+  @override
+  String chess_resultWithReason(String result, String reason) {
+    return '$result · $reason';
+  }
+
+  @override
+  String get chess_endCheckmate => '将死';
+
+  @override
+  String get chess_endResignation => '认输';
+
+  @override
+  String get chess_endTimeout => '超时';
+
+  @override
+  String get chess_endDrawAgreed => '协议和棋';
+
+  @override
+  String get chess_endStalemate => '逼和';
+
+  @override
+  String get chess_endInsufficient => '子力不足无法将死';
+
+  @override
+  String get chess_endFiftyMoves => '五十步规则';
+
+  @override
+  String get chess_endRepetition => '重复局面';
+
+  @override
+  String get chess_endCancelled => '邀请已取消';
+
+  @override
+  String get chess_endDeclined => '挑战已被拒绝';
+
+  @override
+  String get chess_endExpired => '邀请已过期';
+
+  @override
+  String get chess_endTaken => '已被其他人抢先接受';
+
+  @override
+  String chess_timeMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String chess_timeHours(int hours, int minutes) {
+    return '$hours 小时 $minutes 分钟';
+  }
+
+  @override
+  String chess_timeDays(int days, int hours) {
+    return '$days 天 $hours 小时';
+  }
+
+  @override
+  String get chess_notificationSender => '国际象棋';
+
+  @override
+  String chess_notifyChallenge(String name) {
+    return '$name 向你发起了对局挑战';
+  }
+
+  @override
+  String chess_notifyAccepted(String name) {
+    return '$name 接受了你的对局';
+  }
+
+  @override
+  String chess_notifyAcceptedYourMove(String name) {
+    return '$name 接受了你的对局。你执白，轮到你走棋。';
+  }
+
+  @override
+  String chess_notifyDeclined(String name) {
+    return '$name 拒绝了你的挑战';
+  }
+
+  @override
+  String get chess_notifyTaken => '其他人已抢先接受该对局';
+
+  @override
+  String get chess_notifyGameStartedYourMove => '对局已开始。你执白，轮到你走棋。';
+
+  @override
+  String chess_notifyYourMove(String name, String move) {
+    return '$name 走了 $move。轮到你了。';
+  }
+
+  @override
+  String chess_notifyGameOver(String name) {
+    return '你与 $name 的对局已结束';
+  }
+
+  @override
+  String chess_notifyResigned(String name) {
+    return '$name 认输了。你获胜。';
+  }
+
+  @override
+  String chess_notifyDrawOffered(String name) {
+    return '$name 提议和棋';
+  }
+
+  @override
+  String chess_notifyDrawAccepted(String name) {
+    return '$name 接受了和棋';
+  }
+
+  @override
+  String chess_notifyTimeout(String name) {
+    return '$name 申请超时判胜';
+  }
+
+  @override
+  String get messageUrlImageLoadFailed => 'Unable to load image';
 }

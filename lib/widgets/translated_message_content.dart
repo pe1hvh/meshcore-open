@@ -7,8 +7,10 @@ class TranslatedMessageContent extends StatelessWidget {
   final String? originalText;
   final TextStyle style;
   final TextStyle? originalStyle;
+  final Color? backgroundColor;
   final bool showOriginalFirst;
   final VoidCallback? onSecondaryTap;
+  final bool selectable;
 
   const TranslatedMessageContent({
     super.key,
@@ -16,8 +18,10 @@ class TranslatedMessageContent extends StatelessWidget {
     required this.style,
     this.originalText,
     this.originalStyle,
+    this.backgroundColor,
     this.showOriginalFirst = true,
     this.onSecondaryTap,
+    this.selectable = true,
   });
 
   @override
@@ -38,14 +42,18 @@ class TranslatedMessageContent extends StatelessWidget {
                   fontStyle: FontStyle.italic,
                   fontSize: style.fontSize,
                 ),
+            backgroundColor: backgroundColor,
             onSecondaryTap: onSecondaryTap,
+            selectable: selectable,
           )
         : null;
     final translatedWidget = LinkHandler.buildLinkifyText(
       context: context,
       text: trimmedDisplay,
       style: style,
+      backgroundColor: backgroundColor,
       onSecondaryTap: onSecondaryTap,
+      selectable: selectable,
     );
 
     if (!shouldShowOriginal) {

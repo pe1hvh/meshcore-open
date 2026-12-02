@@ -180,9 +180,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get common_interval => 'Інтервал';
 
   @override
-  String get scanner_title => 'MeshCore: Відкритий доступ';
-
-  @override
   String get connectionChoiceUsbLabel => 'USB';
 
   @override
@@ -190,9 +187,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get connectionChoiceTcpLabel => 'TCP';
-
-  @override
-  String get tcpScreenTitle => 'Підключитись через TCP';
 
   @override
   String get tcpHostLabel => 'IP-адреса';
@@ -205,14 +199,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get tcpPortHint => '5000';
-
-  @override
-  String get tcpStatus_notConnected => 'Введіть кінцеву точку та підключіться';
-
-  @override
-  String tcpStatus_connectingTo(String endpoint) {
-    return 'Підключення до $endpoint...';
-  }
 
   @override
   String get tcpErrorHostRequired => 'Необхідно вказати IP-адресу.';
@@ -234,9 +220,6 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get usbScreenTitle => 'Підключити через USB';
-
-  @override
   String get usbScreenSubtitle =>
       'Виберіть виявлений USB-пристрій і підключіть його безпосередньо до вашого вузла MeshCore.';
 
@@ -250,6 +233,10 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get usbScreenEmptyState =>
       'Не знайдено жодних пристроїв USB. Підключіть один і перезавантажте.';
+
+  @override
+  String get usbScreenEmptyStateAuto =>
+      'Не знайдено жодних пристроїв USB. Підключіть один, і він з\'явиться тут.';
 
   @override
   String get usbErrorPermissionDenied =>
@@ -296,12 +283,6 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get usbFallbackDeviceName =>
       'Пристрій для передачі даних по веб-серіалах';
-
-  @override
-  String get usbStatus_notConnected => 'Виберіть пристрій USB';
-
-  @override
-  String get usbStatus_connecting => 'Підключення до USB-пристрою...';
 
   @override
   String get usbStatus_searching => 'Пошук пристроїв USB...';
@@ -404,7 +385,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settings_export => 'Експорт';
 
   @override
-  String get settings_exportSubtitle => 'Експорт контактів і репітерів у GPX';
+  String get settings_exportData => 'Експорт даних';
+
+  @override
+  String get settings_exportSubtitle => 'Закладки та геопозиції контактів';
 
   @override
   String get backupRestore_title => 'Резервне копіювання';
@@ -527,7 +511,7 @@ class AppLocalizationsUk extends AppLocalizations {
       'Виявлені контакти та їхні збережені дані';
 
   @override
-  String get backupRestore_bookmarks => 'Bookmarks';
+  String get backupRestore_bookmarks => 'Закладки';
 
   @override
   String get backupRestore_channels => 'Канали';
@@ -553,9 +537,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get backupRestore_missingModelsTitle => 'Моделі не завантажено';
 
   @override
-  String backupRestore_missingModelsMessage(String models) {
-    return 'Відновлені налаштування вибирають моделі, яких немає на цьому пристрої:\n$models\n\nЗавантажити їх зараз?';
-  }
+  String get backupRestore_missingModelsMessage =>
+      'Відновлені налаштування вибирають моделі, яких немає на цьому пристрої. Завантажити їх зараз?';
 
   @override
   String get backupRestore_downloadModels => 'Завантажити моделі';
@@ -600,6 +583,51 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settings_nodeNameHint => 'Введіть ім\'я вузла';
 
   @override
+  String get nodeName_info =>
+      'Кожен байт імені на байт зменшує довжину повідомлень у каналах. Кирилиця, спецсимволи та емодзі займають понад один байт.';
+
+  @override
+  String get nodeName_messageLength => 'Довжина повідомлення';
+
+  @override
+  String get nodeName_channelMessages => 'Повідомлення в каналах';
+
+  @override
+  String get nodeName_channelMessagesSubtitle => 'Коротші на довжину імені';
+
+  @override
+  String get nodeName_directMessages => 'Особисті повідомлення';
+
+  @override
+  String get nodeName_directMessagesSubtitle => 'Не залежать від імені';
+
+  @override
+  String nodeName_bytesAvailable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count байта доступно',
+      many: '$count байтів доступно',
+      few: '$count байти доступні',
+      one: '$count байт доступний',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String nodeName_bytesOver(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count байта понад ліміт',
+      many: '$count байтів понад ліміт',
+      few: '$count байти понад ліміт',
+      one: '$count байт понад ліміт',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settings_nodeNameUpdated => 'Ім\'я оновлено';
 
   @override
@@ -608,6 +636,10 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get settings_radioSettingsSubtitle =>
       'Частота, потужність, коефіцієнт розширення';
+
+  @override
+  String get settings_unsavedChangesMessage =>
+      'У вас є зміни, не збережені на радіо.';
 
   @override
   String get settings_radioSettingsUpdated => 'Налаштування радіо оновлено';
@@ -706,6 +738,23 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settings_locationSubtitle => 'GPS-координати';
 
   @override
+  String get location_coordinates => 'Координати';
+
+  @override
+  String get location_coordinatesDescription =>
+      'Позиція вашого вузла. Показується на карті, використовується, коли ви ділитеся геопозицією, і надсилається в оголошеннях, якщо увімкнено «Геопозиція в оголошенні» (Налаштування приватності).';
+
+  @override
+  String get location_pickOnMap => 'Вибрати на карті';
+
+  @override
+  String get locationPicker_hint =>
+      'Перетягніть карту або торкніться, щоб поставити мітку.';
+
+  @override
+  String get locationPicker_useLocation => 'Використати це місце';
+
+  @override
   String get settings_locationUpdated => 'Геопозицію оновлено';
 
   @override
@@ -719,10 +768,13 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get settings_locationGPSEnableSubtitle =>
-      'Вмикає автоматичне оновлення геопозиції через GPS.';
+      'Оновлює геопозицію за даними GPS радіо.';
 
   @override
-  String get settings_locationIntervalSec => 'Інтервал для GPS (Секунди)';
+  String get settings_locationIntervalSec => 'Інтервал оновлення (секунди)';
+
+  @override
+  String get settings_locationIntervalHelper => 'від 60 до 86399 секунд';
 
   @override
   String get settings_locationIntervalInvalid =>
@@ -789,7 +841,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get settings_telemetryPerContactHint =>
-      'Щоб дозволити контакт, відкрийте його чат і виберіть «Налаштування контактів» в меню.';
+      'Щоб дозволити конкретний контакт, відкрийте його чат і виберіть «Налаштування контактів» в меню.';
 
   @override
   String get settings_advertLocation => 'Геопозиція в оголошенні';
@@ -811,7 +863,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get settings_multiAckSubtitle =>
-      'Надсилати додаткові ACK для кращої доставки; використовує більше часу в ефірі';
+      'Надсилати 2 підтвердження (ACK) замість 1, коли підтвердження повертається прямим маршрутом. Надійніше, але використовує більше часу в ефірі.';
 
   @override
   String get settings_telemetryModeUpdated => 'Режим телеметрії оновлено';
@@ -824,7 +876,17 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get settings_deleteAllPathsSubtitle =>
-      'Очистити всі дані шляхів у контактах.';
+      'Очистити історію шляхів у застосунку для всіх контактів';
+
+  @override
+  String get settings_allPathsDeleted => 'Шляхи видалено';
+
+  @override
+  String get settings_contactsRefreshed => 'Контакти оновлено';
+
+  @override
+  String get settings_rebootSent =>
+      'Перезавантаження надіслано. Радіо від\'єднається.';
 
   @override
   String get settings_sendAdvertisement => 'Оголосити себе';
@@ -841,10 +903,13 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get settings_syncTimeSubtitle =>
-      'Встановити час пристрою відповідно до часу телефону.';
+      'Встановити час пристрою відповідно до часу телефону';
 
   @override
-  String get settings_timeSynchronized => 'Час синхронізовано';
+  String get settings_timeSent => 'Час надіслано на радіо';
+
+  @override
+  String get settings_radioNoReply => 'Немає відповіді від радіо';
 
   @override
   String get settings_refreshContacts => 'Оновити контакти';
@@ -886,12 +951,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settings_about => 'Про застосунок';
 
   @override
-  String settings_aboutVersion(String version) {
-    return 'MeshCore Open v$version';
-  }
+  String get settings_aboutTheApp => 'Про застосунок';
 
   @override
-  String get settings_aboutLegalese => 'Проєкт MeshCore Open Source 2026';
+  String settings_aboutLegalese(String year) {
+    return 'Проєкт MeshCore Open Source $year';
+  }
 
   @override
   String get settings_aboutDescription =>
@@ -900,6 +965,24 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get settings_aboutOpenMeteoAttribution =>
       'Дані про висоту LOS: Open-Meteo (CC BY 4.0)';
+
+  @override
+  String get about_project => 'Проєкт';
+
+  @override
+  String get about_sourceCode => 'Вихідний код';
+
+  @override
+  String get about_license => 'Ліцензія';
+
+  @override
+  String get about_openSourceLicenses => 'Ліцензії відкритого коду';
+
+  @override
+  String get about_credits => 'Подяки';
+
+  @override
+  String get about_contributors => 'Учасники';
 
   @override
   String get settings_infoName => 'Ім\'я';
@@ -935,20 +1018,19 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settings_presets => 'Попередні налаштування';
 
   @override
-  String get settings_presetCustom => 'Власний';
+  String get settings_radioParameters => 'Параметри';
 
   @override
-  String get settings_radioMatchWarning =>
-      'Усі вузли, з якими ви спілкуєтесь, мають використовувати однакові частоту, смугу пропускання та SF. Швидкість кодування (CR) може відрізнятися.';
+  String get settings_presetCustom => 'Власний';
 
   @override
   String get settings_frequency => 'Частота (МГц)';
 
   @override
-  String get settings_frequencyHelper => '300,0 – 2500,0';
+  String get settings_frequencyHelper => '150,0 - 2500,0 МГц';
 
   @override
-  String get settings_frequencyInvalid => 'Некоректна частота (300-2500 МГц)';
+  String get settings_frequencyInvalid => 'Некоректна частота (150-2500 МГц)';
 
   @override
   String get settings_bandwidth => 'Смуга пропускання';
@@ -971,16 +1053,23 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settings_txPowerInvalid => 'Некоректна потужність TX (0-22 дБм)';
 
   @override
-  String get settings_clientRepeat => 'Автономна система';
+  String get settings_clientRepeat => 'Режим повтору поза мережею';
+
+  @override
+  String get settings_clientRepeatDescription =>
+      'Дозволяє цьому пристрою ретранслювати пакети. Призначений для місць, де немає покриття ретрансляторів.\n\nЦей режим використовує обмежений набір частот. Після УВІМКНЕННЯ ви, ймовірно, втратите зв\'язок із загальною mesh-мережею. Усі вузли, з якими ви спілкуєтеся, мають використовувати ту саму частоту, смугу пропускання й коефіцієнт розширення (SF). Відрізнятися може лише швидкість кодування (CR).';
+
+  @override
+  String get settings_clientRepeatSwitch => 'Режим повтору';
+
+  @override
+  String get settings_clientRepeatNote =>
+      'Примітка: Після ВИМКНЕННЯ буде відновлено попередню частоту. Якщо потім не вдається підключитися до mesh-мережі, перевірте попередні налаштування/параметри.';
 
   @override
   String settings_clientRepeatFrequencyNote(String freq) {
     return 'Частота $freq МГц для повтору без підключення до мережі';
   }
-
-  @override
-  String get settings_clientRepeatSubtitle =>
-      'Дозвольте цьому пристрою повторювати пакети даних для інших пристроїв.';
 
   @override
   String get settings_clientRepeatFreqWarning =>
@@ -1312,7 +1401,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get settings_pathHashModeHelper =>
-      'Розмір кожного ідентифікатора вузла, який записується в шлях Flood-пакетів, які надсилає це радіо: 1 байт (256 ідентифікаторів, до 64 переходів), 2 байти (65 тис. ідентифікаторів, до 32 переходів), 3 байти (16 млн ідентифікаторів, до 21 переходу). Більші ідентифікатори зменшують кількість зіткнень, але ретранслятори з прошивкою старішою за v1.14 відкидають пакети з 2- або 3-байтовими ідентифікаторами.';
+      'Розмір ID кожного вузла в шляху Flood-пакетів, які надсилає це радіо:\n\n- 1 байт: 256 унікальних ID, до 64 переходів. \"ab\".\n- 2 байти: 65 тис. унікальних ID, до 32 переходів. \"ab12\".\n- 3 байти: 16 млн унікальних ID, до 21 переходу. \"ab12cd\".\n\nДовші ID зменшують кількість колізій, але ретранслятори з прошивкою, старішою за v1.14, відкидають пакети з 2- і 3-байтовими ID.';
 
   @override
   String settings_requiresFirmware(String version) {
@@ -1376,6 +1465,13 @@ class AppLocalizationsUk extends AppLocalizations {
       'Показувати регіон повідомлення каналу в одному рядку з кількістю хопів, а не під ним.';
 
   @override
+  String get appSettings_showCompressionIndicator => 'Індикатор стиснення';
+
+  @override
+  String get appSettings_showCompressionIndicatorSubtitle =>
+      'Показувати значок на повідомленнях, стиснутих за допомогою SMAZ.';
+
+  @override
   String get appSettings_notifications => 'Сповіщення';
 
   @override
@@ -1433,11 +1529,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get appSettings_clearPathOnMaxRetrySubtitle =>
-      'Скидати шлях до контакту після 5 невдалих спроб надсилання';
+      'Скинути збережений шлях контакту, коли всі спроби надсилання не вдаються';
 
   @override
   String get appSettings_pathsWillBeCleared =>
-      'Шляхи будуть очищені після 5 невдалих спроб.';
+      'Шляхи буде очищено, коли всі спроби надсилання не вдадуться';
 
   @override
   String get appSettings_pathsWillNotBeCleared =>
@@ -1448,7 +1544,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get appSettings_autoRouteRotationSubtitle =>
-      'Чергувати найкращі шляхи та режим Flood';
+      'На кожній прямій спробі пробувати інший відомий маршрут. Наступні спроби — Flood. Вимкнено залишає поточний шлях контакту.';
 
   @override
   String get appSettings_autoRouteRotationEnabled =>
@@ -1465,6 +1561,63 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get appSettings_maxMessageRetriesSubtitle =>
       'Кількість спроб повторного відправлення повідомлення перед тим, як позначити його як невдале';
+
+  @override
+  String appSettings_directRetries(int count) {
+    return 'Прямі спроби: $count';
+  }
+
+  @override
+  String get appSettings_directRetriesSubtitle =>
+      'Скільки разів пробувати відомий маршрут. Доступно і коли авторотацію вимкнено.';
+
+  @override
+  String appSettings_floodRetries(int count) {
+    return 'Спроби Flood: $count';
+  }
+
+  @override
+  String get appSettings_floodRetriesSubtitle =>
+      'Скільки разів використовувати Flood. Flood займає більше ефірного часу. Якщо ротацію ввімкнено, вони йдуть після прямих спроб.';
+
+  @override
+  String appSettings_loginAttempts(int count) {
+    return 'Спроби входу: $count';
+  }
+
+  @override
+  String get appSettings_loginAttemptsSubtitle =>
+      'Скільки разів пробувати вхід до ретранслятора або room-сервера, перш ніж здатися.';
+
+  @override
+  String get appSettings_repeatersAndRooms => 'Ретранслятори та кімнати';
+
+  @override
+  String get appSettings_clockSyncAfterLogin =>
+      'Синхронізувати годинник ретранслятора під час входу';
+
+  @override
+  String get appSettings_clockSyncAfterLoginSubtitle =>
+      'Після успішного входу на ретранслятор надсилається clock sync. Для кожного ретранслятора можна лишити Типово, Увімк. або Вимк.';
+
+  @override
+  String get appSettings_loginPasswordAutofocus => 'Фокус на полі пароля';
+
+  @override
+  String get appSettings_loginPasswordAutofocusSubtitle =>
+      'Коли відкривається вхід на ретранслятор або в кімнату, курсор стає в порожнє поле пароля. Вимкнено лишає вікно видимим, доки ви не торкнетеся поля.';
+
+  @override
+  String get appSettings_resetRepeaterRoomSettings =>
+      'Скинути налаштування ретрансляторів і кімнат';
+
+  @override
+  String get appSettings_resetRepeaterRoomSettingsSubtitle =>
+      'Відновлює налаштування цього розділу. Вибір, збережений для окремих ретрансляторів, лишається.';
+
+  @override
+  String get appSettings_repeaterRoomSettingsReset =>
+      'Налаштування ретрансляторів і кімнат скинуто';
 
   @override
   String get appSettings_ipfsImageLinks => 'Налаштування IPFS-провайдера';
@@ -1824,7 +1977,28 @@ class AppLocalizationsUk extends AppLocalizations {
   String get contacts_noMembers => 'Немає учасників';
 
   @override
+  String contacts_groupCurrentMembers(int count) {
+    return 'Поточні учасники ($count)';
+  }
+
+  @override
+  String get contacts_groupAddContacts => 'Додати контакти';
+
+  @override
+  String contacts_groupRemoveMember(String name) {
+    return 'Видалити $name з групи';
+  }
+
+  @override
+  String contacts_groupAddMember(String name) {
+    return 'Додати $name до групи';
+  }
+
+  @override
   String get contacts_lastSeenNow => 'нещодавно';
+
+  @override
+  String get contacts_lastSeenNever => 'ще не чули';
 
   @override
   String contacts_lastSeenMinsAgo(int minutes) {
@@ -2007,16 +2181,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String channels_editChannelTitle(int index) {
     return 'Редагувати канал $index';
   }
-
-  @override
-  String get channels_smazCompression => 'Стиснення SMAZ';
-
-  @override
-  String get channels_cyr2latCompression => 'Стиснення Cyr2Lat';
-
-  @override
-  String get channels_cyr2latCompressionDscr =>
-      'Замінює деякі кириличні символи на латиницю при відправці.';
 
   @override
   String get channels_cyr2latSettingsHeading => 'Налаштування Cyr2Lat';
@@ -2273,28 +2437,43 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chat_messageDeleted => 'Повідомлення видалено';
 
   @override
-  String get chat_bookmark => 'Bookmark';
+  String get chat_bookmark => 'У закладки';
 
   @override
-  String get chat_removeBookmark => 'Remove bookmark';
+  String get chat_removeBookmark => 'Прибрати із закладок';
 
   @override
-  String get chat_showBookmarks => 'Show bookmarks';
+  String get chat_showBookmarks => 'Показати закладки';
 
   @override
-  String get bookmarks_title => 'Bookmarks';
+  String get bookmarks_title => 'Закладки';
 
   @override
-  String get bookmarks_empty => 'No bookmarked messages';
+  String get bookmarks_empty => 'Немає повідомлень у закладках';
 
   @override
-  String get bookmarks_channel => 'Channel';
+  String get bookmarks_channel => 'Канал';
 
   @override
-  String get bookmarks_contact => 'Contact';
+  String get bookmarks_contact => 'Контакт';
 
   @override
-  String get bookmarks_remove => 'Remove bookmark';
+  String get bookmarks_remove => 'Прибрати із закладок';
+
+  @override
+  String get bookmarks_removeConfirmTitle => 'Remove Bookmark';
+
+  @override
+  String get bookmarks_removeConfirmMessage =>
+      'Remove this message from your bookmarks?';
+
+  @override
+  String get bookmarks_removeSelectedConfirmTitle => 'Remove Bookmarks';
+
+  @override
+  String bookmarks_removeSelectedConfirmMessage(int count) {
+    return 'Remove $count messages from your bookmarks?';
+  }
 
   @override
   String get chat_selectMessages => 'Вибрати повідомлення';
@@ -2441,6 +2620,23 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chat_reply => 'Відповісти';
+
+  @override
+  String get chat_resend => 'Надіслати знову';
+
+  @override
+  String get chat_resendSelectedTitle => 'Resend messages?';
+
+  @override
+  String chat_resendSelectedConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Resend $count selected outgoing messages to this contact?',
+      one: 'Resend 1 selected outgoing message to this contact?',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get chat_addReaction => 'Додати реакцію';
@@ -2715,8 +2911,9 @@ class AppLocalizationsUk extends AppLocalizations {
       'Префікси для шестнадцяткової системи числення';
 
   @override
-  String get pathEditor_hexHelper =>
-      'Два шестизначні символи на кожний крок, розділені комами';
+  String pathEditor_hexHelper(int count) {
+    return '$count шістнадцяткові символи на кожний крок, розділені комами';
+  }
 
   @override
   String pathEditor_invalidTokens(String tokens) {
@@ -2756,9 +2953,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chat_publicKey => 'Відкритий ключ';
-
-  @override
-  String get chat_compressOutgoingMessages => 'Стискати вихідні повідомлення';
 
   @override
   String get chat_floodForced => 'Flood (примусово)';
@@ -3504,7 +3698,16 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get repeater_clockSyncAfterLoginSubtitle =>
-      'Автоматично надсилати повідомлення \"синхронізація годин\" після успішного входу.';
+      '«Типово» йде за розділом «Ретранслятори та кімнати» в налаштуваннях. «Увімк.» і «Вимк.» лише для цього ретранслятора.';
+
+  @override
+  String get repeater_clockSyncDefault => 'Типово';
+
+  @override
+  String get repeater_clockSyncOn => 'Увімк.';
+
+  @override
+  String get repeater_clockSyncOff => 'Вимк.';
 
   @override
   String get repeater_statusTitle => 'Статус ретранслятора';
@@ -3852,7 +4055,7 @@ class AppLocalizationsUk extends AppLocalizations {
       'Тонке налаштування для досвідчених операторів';
 
   @override
-  String get repeater_pathHashMode => 'Розмір ID вузла в шляхах';
+  String get repeater_pathHashMode => 'Розмір хешу ID';
 
   @override
   String get repeater_pathHashModeHelper =>
@@ -5638,39 +5841,37 @@ class AppLocalizationsUk extends AppLocalizations {
       'MeshCore Open не запущено. Відкрийте його та надішліть відповідь ще раз.';
 
   @override
-  String get settings_exportBookmarks => 'Export bookmarks to Markdown';
+  String get export_messagesTitle => 'Повідомлення';
 
   @override
-  String get settings_exportBookmarksSubtitle =>
-      'Share or save bookmarked messages as a Markdown file.';
+  String get export_messagesDescription =>
+      'Повідомлення в закладках, збережені як файл Markdown.';
 
   @override
-  String get settings_exportBookmarksSuccess => 'Bookmarks exported.';
+  String get export_locationsTitle => 'Геопозиції контактів';
 
   @override
-  String get settings_exportBookmarksNoBookmarks => 'No bookmarks to export.';
+  String get export_locationsDescription =>
+      'Контакти з відомою геопозицією, збережені як файл GPX для картографічних застосунків.';
 
   @override
-  String get settings_gpxExportRepeaters =>
-      'Експорт ретрансляторів і серверів кімнат у GPX';
+  String get settings_exportBookmarks => 'Закладки';
 
   @override
-  String get settings_gpxExportRepeatersSubtitle =>
-      'Експортує ретранслятори та сервери кімнат з геопозицією у файл GPX.';
+  String get settings_exportBookmarksSuccess => 'Закладки експортовано.';
 
   @override
-  String get settings_gpxExportContacts => 'Експорт контактів у GPX';
+  String get settings_exportBookmarksNoBookmarks =>
+      'Немає закладок для експорту.';
 
   @override
-  String get settings_gpxExportContactsSubtitle =>
-      'Експортує контакти з геопозицією у файл GPX.';
+  String get settings_gpxExportRepeaters => 'Ретранслятори та кімнати';
 
   @override
-  String get settings_gpxExportAll => 'Експорт усіх контактів у GPX';
+  String get settings_gpxExportContacts => 'Користувачі / Компаньйони';
 
   @override
-  String get settings_gpxExportAllSubtitle =>
-      'Експортує всі контакти з геопозицією у файл GPX.';
+  String get settings_gpxExportAll => 'Усі контакти';
 
   @override
   String get settings_gpxExportSuccess => 'Успішно експортовано файл GPX.';
@@ -5724,58 +5925,61 @@ class AppLocalizationsUk extends AppLocalizations {
   String get contactsSettings_title => 'Налаштування контактів';
 
   @override
-  String get contactsSettings_autoAddTitle => 'Автоматичне виявлення';
+  String get contactsSettings_autoAddTitle => 'Автоматичне додавання контактів';
 
   @override
-  String get contactsSettings_otherTitle =>
-      'Інші налаштування, пов\'язані з контактами';
+  String get contactsSettings_autoAddDescription =>
+      'Вперше почуті вузли цих типів додаються до контактів радіо. Інші можна додати пізніше на екрані «Виявлені контакти».';
 
   @override
-  String get contactsSettings_autoAddUsersTitle =>
-      'Автоматично додавати користувачів';
+  String get contactsSettings_otherTitle => 'Ліміти списку контактів';
 
   @override
-  String get contactsSettings_autoAddUsersSubtitle =>
-      'Дозволити пристрою-компаньйону автоматично додавати виявлених користувачів';
+  String get contactsSettings_autoAddUsersTitle => 'Користувачі';
 
   @override
-  String get contactsSettings_autoAddRepeatersTitle =>
-      'Автоматично додавати ретранслятори';
+  String get contactsSettings_autoAddRepeatersTitle => 'Ретранслятори';
 
   @override
-  String get contactsSettings_autoAddRepeatersSubtitle =>
-      'Дозволити пристрою-компаньйону автоматично додавати виявлені ретранслятори';
+  String get contactsSettings_autoAddRoomServersTitle => 'Сервери кімнат';
 
   @override
-  String get contactsSettings_autoAddRoomServersTitle =>
-      'Автоматично додавати сервери кімнат';
+  String get contactsSettings_autoAddSensorsTitle => 'Сенсори';
 
   @override
-  String get contactsSettings_autoAddRoomServersSubtitle =>
-      'Дозволити пристрою-компаньйону автоматично додавати виявлені сервери кімнат.';
-
-  @override
-  String get contactsSettings_autoAddSensorsTitle =>
-      'Автоматично додавати сенсори';
-
-  @override
-  String get contactsSettings_autoAddSensorsSubtitle =>
-      'Дозволити пристрою-компаньйону автоматично додавати виявлені сенсори';
-
-  @override
-  String get contactsSettings_overwriteOldestTitle => 'Перезаписати найстаріше';
+  String get contactsSettings_overwriteOldestTitle =>
+      'Перезаписувати найстаріші';
 
   @override
   String get contactsSettings_overwriteOldestSubtitle =>
-      'Коли список контактів заповнений, найстарший контакт без позначки улюбленого буде замінений.';
+      'Коли список контактів радіо заповнений, замінюється найстаріший контакт, якого немає в улюблених.';
+
+  @override
+  String get contactsSettings_hopLimit => 'Ліміт переходів';
+
+  @override
+  String contactsSettings_hopLimitOption(int hops) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hops,
+      locale: localeName,
+      other: '$hops',
+      one: '1 (лише напряму)',
+      zero: 'Без ліміту',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contactsSettings_hopLimitSubtitle =>
+      'Радіо автоматично додає лише контакти, до яких менше переходів, ніж це значення. У списку «Виявлені контакти» й надалі зберігаються всі.';
 
   @override
   String get contactsSettings_evictDiscoveredContactsTitle =>
-      'Видаляти виявлені контакти';
+      'Обмежувати виявлені контакти';
 
   @override
   String contactsSettings_evictDiscoveredContactsSubtitle(int limit) {
-    return 'Якщо ввімкнено, застосунок видаляє найстаріші виявлені контакти, коли список виявлених контактів досягає ліміту в $limit записів.';
+    return 'Застосунок обмежує список «Виявлені контакти» до $limit записів. Коли ліміт досягнуто, старіші контакти видаляються. Вимкніть, щоб зняти обмеження.';
   }
 
   @override
@@ -5952,7 +6156,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get radioStats_settingsSubtitle =>
-      'Рівень шуму, RSSI, SNR та час в ефірі.';
+      'Рівень шуму, RSSI, SNR та час в ефірі';
 
   @override
   String get translation_title => 'Переклад';
@@ -6317,11 +6521,13 @@ class AppLocalizationsUk extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'repeated $count times',
-      one: 'repeated once',
-      zero: 'no repeater heard',
+      other: 'повторено $count разу',
+      many: 'повторено $count разів',
+      few: 'повторено $count рази',
+      one: 'повторено $count раз',
+      zero: 'ретранслятор не чутно',
     );
-    return 'Packet $number: $_temp0';
+    return 'Пакет $number: $_temp0';
   }
 
   @override
@@ -6329,26 +6535,28 @@ class AppLocalizationsUk extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'repeated $count times',
-      one: 'repeated once',
-      zero: 'no repeater heard',
+      other: 'повторено $count разу',
+      many: 'повторено $count разів',
+      few: 'повторено $count рази',
+      one: 'повторено $count раз',
+      zero: 'ретранслятор не чутно',
     );
-    return 'Recovery packet: $_temp0';
+    return 'Пакет відновлення: $_temp0';
   }
 
   @override
-  String get imageSend_preparingPreview => 'Preparing preview…';
+  String get imageSend_preparingPreview => 'Підготовка попереднього перегляду…';
 
   @override
-  String get imageSend_tryAnother => 'Try another version';
+  String get imageSend_tryAnother => 'Інший варіант';
 
   @override
   String get imageSend_versionsHint =>
-      'Each version is reconstructed a little differently. Pick the one that looks most like your photo.';
+      'Кожен варіант відновлюється трохи по-різному. Виберіть той, що найбільше схожий на ваше фото.';
 
   @override
   String imageSend_versionLabel(int number) {
-    return 'Version $number';
+    return 'Варіант $number';
   }
 
   @override
@@ -6356,8 +6564,10 @@ class AppLocalizationsUk extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count packets',
-      one: '1 packet',
+      other: '$count пакета',
+      many: '$count пакетів',
+      few: '$count пакети',
+      one: '$count пакет',
     );
     return '$_temp0';
   }
@@ -7060,15 +7270,15 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get appSettings_resetRoutingToDefault =>
-      'Скинути алгоритм маршрутизації до типового';
+      'Скинути налаштування маршрутизації до типових';
 
   @override
   String get appSettings_resetRoutingToDefaultSubtitle =>
-      'Відновити налаштування алгоритму маршрутизації до заводських значень за замовчуванням';
+      'Відновити налаштування маршрутизації в цьому розділі до значень за замовчуванням';
 
   @override
   String get appSettings_routingResetToDefault =>
-      'Налаштування алгоритму маршрутизації скинуто до типових';
+      'Налаштування маршрутизації скинуто до типових';
 
   @override
   String get appSettings_imageMessagesSection => 'Повідомлення із зображеннями';
@@ -7175,9 +7385,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String community_shortId(String id) {
     return 'ID: $id…';
   }
-
-  @override
-  String get tcpSectionTitle => 'TCP / IP';
 
   @override
   String get tcpConnectedToHeader => 'Підключено до';
@@ -7708,4 +7915,543 @@ class AppLocalizationsUk extends AppLocalizations {
   String bbs_progressResuming(int received) {
     return 'Poor connection, continuing from $received messages…';
   }
+
+  @override
+  String get modelDownload_notDownloaded => 'Не завантажено';
+
+  @override
+  String get modelDownload_downloading => 'Завантаження';
+
+  @override
+  String get modelDownload_active => 'Активна';
+
+  @override
+  String get modelDownload_failed => 'Не вдалося завантажити';
+
+  @override
+  String get modelDownload_incomplete => 'Неповна';
+
+  @override
+  String get modelDownload_verifying => 'Перевірка завантаження';
+
+  @override
+  String get modelDownload_useModel => 'Використовувати цю модель';
+
+  @override
+  String modelDownload_removeFailed(String error) {
+    return 'Не вдалося видалити модель: $error';
+  }
+
+  @override
+  String modelDownload_progress(String current, String total, String percent) {
+    return '$current / $total MB ($percent%)';
+  }
+
+  @override
+  String get chatCompression_title => 'Стиснення';
+
+  @override
+  String chatCompression_label(String mode) {
+    return 'Стиснення: $mode';
+  }
+
+  @override
+  String get chatCompression_off => 'Вимк.';
+
+  @override
+  String get chatCompression_smaz => 'SMAZ';
+
+  @override
+  String get chatCompression_cyr2lat => 'Кир→Лат';
+
+  @override
+  String get chatCompression_sheetSubtitle =>
+      'Діє для повідомлень, які ви надсилаєте в цьому чаті. Зберігається на цьому телефоні.';
+
+  @override
+  String get chatCompression_offDescription =>
+      'Без стиснення. Текст надсилається точно так, як набрано. Його прочитає будь-який застосунок. Байти не економляться.';
+
+  @override
+  String get chatCompression_smazDescription =>
+      'Стиснення без втрат для коротких текстів. Застосунок отримувача має підтримувати SMAZ, інакше інші застосунки покажуть нечитабельний текст на кшталт «s:…». Застосовується, лише коли повідомлення стає коротшим, тому стискаються не всі повідомлення.';
+
+  @override
+  String get chatCompression_cyr2latDescription =>
+      'Стиснення з втратами. Частина кириличних літер замінюється схожими латинськими (А→A, З→3), щоб заощадити байти. Читається в будь-якому застосунку без декодування, але точні символи змінюються, зокрема у ваших надісланих повідомленнях тут. Це може вплинути на копіювання, пошук і технічний текст. Результат залежить від вибраного профілю.';
+
+  @override
+  String get chatCompression_profile => 'Профіль кир→лат';
+
+  @override
+  String get chatCompression_noStorageId =>
+      'Не можна змінити стиснення, доки цей канал не синхронізовано з радіо.';
+
+  @override
+  String get chatCompression_saveFailed =>
+      'Не вдалося зберегти налаштування стиснення. Показано збережене налаштування.';
+
+  @override
+  String get messageMeta_smazCompressed => 'Стиснуто SMAZ';
+
+  @override
+  String get addContact_title => 'Додати контакт';
+
+  @override
+  String get addContact_infoBanner =>
+      'Якщо ви знаєте відкритий ключ потрібного абонента, можна додати його вручну, не чекаючи на його оголошення (advert).';
+
+  @override
+  String get addContact_contactType => 'Тип контакту';
+
+  @override
+  String get addContact_name => 'Ім\'я';
+
+  @override
+  String get addContact_nameRequired => 'Введіть ім\'я';
+
+  @override
+  String get addContact_publicKeyHex => 'Відкритий ключ (hex)';
+
+  @override
+  String get addContact_publicKeyRequired => 'Введіть відкритий ключ';
+
+  @override
+  String get addContact_publicKeyInvalid =>
+      'Відкритий ключ має містити 64 hex-символи (32 байти)';
+
+  @override
+  String get addContact_clipboardKeyLoaded =>
+      'Відкритий ключ підставлено. Виберіть тип контакту, введіть ім\'я та натисніть «Зберегти».';
+
+  @override
+  String get addContact_fromDiscovered => 'Додати з виявлених контактів';
+
+  @override
+  String get addContact_saveFailed => 'Не вдалося додати контакт.';
+
+  @override
+  String get coordinateMap_title => 'Місцезнаходження';
+
+  @override
+  String get coordinate_copyLocation => 'Копіювати місцезнаходження';
+
+  @override
+  String get coordinate_openInMaps => 'Відкрити на карті';
+
+  @override
+  String get coordinate_copied => 'Місцезнаходження скопійовано';
+
+  @override
+  String get chess_menuGames => 'Шахові партії';
+
+  @override
+  String chess_menuGamesCount(int count) {
+    return 'Шахові партії ($count)';
+  }
+
+  @override
+  String get chess_sheetTitle => 'Шахи';
+
+  @override
+  String get chess_sectionNewGame => 'Нова партія';
+
+  @override
+  String get chess_sectionYourGames => 'Ваші партії';
+
+  @override
+  String get chess_sectionInvites => 'Відкриті запрошення';
+
+  @override
+  String get chess_sectionLive => 'Тривають зараз';
+
+  @override
+  String get chess_sectionFinished => 'Завершені';
+
+  @override
+  String get chess_newChallenge => 'Кинути виклик';
+
+  @override
+  String get chess_newChallengeSubtitle =>
+      'Оберіть того, кого нещодавно чутно в цьому каналі';
+
+  @override
+  String get chess_newOpenInvite => 'Опублікувати відкрите запрошення';
+
+  @override
+  String get chess_newOpenInviteSubtitle =>
+      'Прийняти виклик може будь-хто в цьому каналі';
+
+  @override
+  String get chess_emptyTitle => 'Партій поки немає';
+
+  @override
+  String get chess_emptySubtitle =>
+      'Киньте комусь виклик або опублікуйте відкрите запрошення. Спостерігати може будь-хто в каналі.';
+
+  @override
+  String chess_vs(String white, String black) {
+    return '$white проти $black';
+  }
+
+  @override
+  String get chess_unknownPlayer => 'Невідомий';
+
+  @override
+  String chess_rowChallenge(String inviter, String target) {
+    return '$inviter кидає виклик: $target';
+  }
+
+  @override
+  String get chess_rowYourOpenInvite => 'Ваше відкрите запрошення';
+
+  @override
+  String chess_rowYourChallenge(String name) {
+    return 'Ви кинули виклик: $name';
+  }
+
+  @override
+  String chess_rowInviteFrom(String name) {
+    return 'Партія з $name';
+  }
+
+  @override
+  String get chess_rowStarting => 'Очікування початку партії';
+
+  @override
+  String chess_rowMoveTurn(int number, String turn) {
+    return 'Хід $number · $turn';
+  }
+
+  @override
+  String chess_rowOpenInvite(String name) {
+    return '$name шукає партнера для гри';
+  }
+
+  @override
+  String chess_rowChallengedYou(String name) {
+    return '$name кидає вам виклик';
+  }
+
+  @override
+  String chess_rowInviteDetails(String deadline) {
+    return 'Час на хід: $deadline';
+  }
+
+  @override
+  String get chess_accept => 'Прийняти';
+
+  @override
+  String get chess_decline => 'Відхилити';
+
+  @override
+  String get chess_remove => 'Видалити';
+
+  @override
+  String get chess_cancelInvite => 'Скасувати запрошення';
+
+  @override
+  String get chess_cancelInviteTitle => 'Скасувати це запрошення?';
+
+  @override
+  String get chess_sendFailed =>
+      'Не вдалося надіслати. Перевірте підключення до радіо.';
+
+  @override
+  String chess_challengeSent(String name) {
+    return 'Виклик надіслано: $name';
+  }
+
+  @override
+  String get chess_inviteSent => 'Відкрите запрошення опубліковано';
+
+  @override
+  String get chess_pickOpponent => 'Недавно в цьому каналі ніхто не писав.';
+
+  @override
+  String get chess_noRecentSenders => 'Кому кинути виклик';
+
+  @override
+  String get chess_deadlineLabel => 'Час на хід';
+
+  @override
+  String get chess_deadlineNone => 'Без обмеження';
+
+  @override
+  String get chess_deadline15m => '15 хвилин';
+
+  @override
+  String get chess_deadline1h => '1 година';
+
+  @override
+  String get chess_deadline6h => '6 годин';
+
+  @override
+  String get chess_deadline1d => '1 день';
+
+  @override
+  String get chess_deadline3d => '3 дні';
+
+  @override
+  String get chess_colourLabel => 'Ваш колір';
+
+  @override
+  String get chess_colourRandom => 'Випадково';
+
+  @override
+  String get chess_colourWhite => 'Білі';
+
+  @override
+  String get chess_colourBlack => 'Чорні';
+
+  @override
+  String get chess_sendChallenge => 'Надіслати виклик';
+
+  @override
+  String get chess_postInvite => 'Опублікувати';
+
+  @override
+  String get chess_gameGone => 'Ця партія більше недоступна.';
+
+  @override
+  String chess_playerYou(String name) {
+    return '$name (ви)';
+  }
+
+  @override
+  String get chess_toMoveChip => 'Хід';
+
+  @override
+  String get chess_statusYourMove => 'Ваш хід';
+
+  @override
+  String chess_statusWaiting(String name) {
+    return 'Очікування: $name';
+  }
+
+  @override
+  String chess_statusToMove(String name) {
+    return 'Хід: $name';
+  }
+
+  @override
+  String chess_statusTimeLeft(String time) {
+    return 'Залишилось на цей хід: $time';
+  }
+
+  @override
+  String get chess_statusOverdue => 'Час на цей хід вичерпано';
+
+  @override
+  String chess_statusDrawOffered(String name) {
+    return '$name пропонує нічию';
+  }
+
+  @override
+  String get chess_statusUnknownPosition =>
+      'Дошка з’явиться після наступного ходу.';
+
+  @override
+  String get chess_statusUnverified =>
+      'Учасників ще не підтверджено. Запросіть оновлення, щоб перевірити їх.';
+
+  @override
+  String get chess_statusPlayersUnchecked =>
+      'Гравців не підтверджено: цей телефон не чув запрошення.';
+
+  @override
+  String get chess_statusMoveUnconfirmed =>
+      'Ваш хід міг не піти. Натисніть «Запросити оновлення», щоб надіслати його знову.';
+
+  @override
+  String get chess_actionResign => 'Здатися';
+
+  @override
+  String get chess_actionOfferDraw => 'Запропонувати нічию';
+
+  @override
+  String get chess_actionAcceptDraw => 'Прийняти нічию';
+
+  @override
+  String get chess_actionClaimTimeout => 'Вимагати перемогу за часом';
+
+  @override
+  String get chess_actionNudge => 'Запросити оновлення';
+
+  @override
+  String get chess_actionNudgeTooltip =>
+      'Попросити гравців повторно надіслати останній хід';
+
+  @override
+  String get chess_resignConfirmTitle => 'Здатися в цій партії?';
+
+  @override
+  String get chess_resignConfirmBody => 'Переможе ваш суперник.';
+
+  @override
+  String get chess_movesTitle => 'Ходи';
+
+  @override
+  String get chess_noMovesYet => 'Ходів поки немає';
+
+  @override
+  String get chess_movesMissed => '(пропущено)';
+
+  @override
+  String get chess_promoteTitle => 'Перетворення на';
+
+  @override
+  String get chess_pieceQueen => 'Ферзь';
+
+  @override
+  String get chess_pieceRook => 'Тура';
+
+  @override
+  String get chess_pieceBishop => 'Слон';
+
+  @override
+  String get chess_pieceKnight => 'Кінь';
+
+  @override
+  String get chess_pieceKing => 'Король';
+
+  @override
+  String get chess_piecePawn => 'Пішак';
+
+  @override
+  String chess_squareWhitePiece(String square, String piece) {
+    return '$square: $piece, білі';
+  }
+
+  @override
+  String chess_squareBlackPiece(String square, String piece) {
+    return '$square: $piece, чорні';
+  }
+
+  @override
+  String get chess_resultDraw => 'Нічия';
+
+  @override
+  String chess_resultWon(String name) {
+    return 'Перемога: $name';
+  }
+
+  @override
+  String chess_resultWithReason(String result, String reason) {
+    return '$result · $reason';
+  }
+
+  @override
+  String get chess_endCheckmate => 'Мат';
+
+  @override
+  String get chess_endResignation => 'Здача';
+
+  @override
+  String get chess_endTimeout => 'За часом';
+
+  @override
+  String get chess_endDrawAgreed => 'Нічия за згодою';
+
+  @override
+  String get chess_endStalemate => 'Пат';
+
+  @override
+  String get chess_endInsufficient => 'Недостатньо матеріалу для мату';
+
+  @override
+  String get chess_endFiftyMoves => 'Правило 50 ходів';
+
+  @override
+  String get chess_endRepetition => 'Повторення позиції';
+
+  @override
+  String get chess_endCancelled => 'Запрошення скасовано';
+
+  @override
+  String get chess_endDeclined => 'Виклик відхилено';
+
+  @override
+  String get chess_endExpired => 'Запрошення закінчилося';
+
+  @override
+  String get chess_endTaken => 'Інший гравець прийняв раніше';
+
+  @override
+  String chess_timeMinutes(int minutes) {
+    return '$minutes хв';
+  }
+
+  @override
+  String chess_timeHours(int hours, int minutes) {
+    return '$hours год $minutes хв';
+  }
+
+  @override
+  String chess_timeDays(int days, int hours) {
+    return '$days д $hours год';
+  }
+
+  @override
+  String get chess_notificationSender => 'Шахи';
+
+  @override
+  String chess_notifyChallenge(String name) {
+    return '$name кидає вам виклик';
+  }
+
+  @override
+  String chess_notifyAccepted(String name) {
+    return 'Вашу партію прийнято: $name';
+  }
+
+  @override
+  String chess_notifyAcceptedYourMove(String name) {
+    return 'Вашу партію прийнято: $name. Ви граєте білими, ваш хід.';
+  }
+
+  @override
+  String chess_notifyDeclined(String name) {
+    return '$name відхиляє ваш виклик';
+  }
+
+  @override
+  String get chess_notifyTaken => 'Інший гравець прийняв цю партію раніше';
+
+  @override
+  String get chess_notifyGameStartedYourMove =>
+      'Ваша партія почалася. Ви граєте білими, ваш хід.';
+
+  @override
+  String chess_notifyYourMove(String name, String move) {
+    return '$name: $move. Ваш хід.';
+  }
+
+  @override
+  String chess_notifyGameOver(String name) {
+    return 'Ваша партія з $name завершена';
+  }
+
+  @override
+  String chess_notifyResigned(String name) {
+    return '$name здався. Ви перемогли.';
+  }
+
+  @override
+  String chess_notifyDrawOffered(String name) {
+    return '$name пропонує нічию';
+  }
+
+  @override
+  String chess_notifyDrawAccepted(String name) {
+    return '$name приймає нічию';
+  }
+
+  @override
+  String chess_notifyTimeout(String name) {
+    return '$name вимагає перемогу за часом';
+  }
+
+  @override
+  String get messageUrlImageLoadFailed => 'Unable to load image';
 }
