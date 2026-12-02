@@ -53,8 +53,19 @@ void main() {
         replyDelay: const Duration(hours: 1),
       );
     await connector.connectReview();
+    // The sample contacts and their messages arrive after the self info:
+    // wait until the ones the tests use are there.
+    bool ready() {
+      final names = connector.allContacts.map((c) => c.name.trim()).toSet();
+      return connector.selfName != null &&
+          names.containsAll(['Hilltop Repeater', 'Trailhead Room', 'Maya']) &&
+          connector.contacts.any(
+            (c) => connector.getMessages(c).any((m) => m.text.isNotEmpty),
+          );
+    }
+
     final end = DateTime.now().add(const Duration(seconds: 8));
-    while (connector.selfName == null && DateTime.now().isBefore(end)) {
+    while (!ready() && DateTime.now().isBefore(end)) {
       await Future<void>.delayed(const Duration(milliseconds: 25));
     }
   });
