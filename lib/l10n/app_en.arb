@@ -4955,5 +4955,9 @@
   "@bbs_progressReceiving": {"description": "Progress of a BBS sync", "placeholders": {"received": {"type": "int"}, "total": {"type": "int"}}},
   "bbs_progressResuming": "Poor connection, continuing from {received} messages…",
   "@bbs_progressResuming": {"description": "A BBS reply broke off; the sync goes on from the messages received", "placeholders": {"received": {"type": "int"}}},
+  "bbs_progressParts": "{received} of {total} parts received",
+  "@bbs_progressParts": {"description": "Progress of a BBS sync session: data parts received of the parts announced", "placeholders": {"received": {"type": "int"}, "total": {"type": "int"}}},
+  "bbs_progressPartsRepair": "{received} of {total} parts received, repair round {round}",
+  "@bbs_progressPartsRepair": {"description": "Progress of a BBS sync session while missing parts are asked for again", "placeholders": {"received": {"type": "int"}, "total": {"type": "int"}, "round": {"type": "int"}}},
   "@bbs_showNumbers": {"description": "BBS screen menu switch that shows each message's BBS id (#14), so people can refer to a message"}
 }

@@ -24,7 +24,7 @@ Future<BbsStore?> createBbsStore() async {
 class SqliteBbsStore extends BbsStore {
   SqliteBbsStore._(this.database);
 
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
   static const _boardWhere = 'device_key = ? AND bbs_key = ?';
   final sqlite.Database database;
 
@@ -47,6 +47,8 @@ class SqliteBbsStore extends BbsStore {
             'del_seq INTEGER NOT NULL DEFAULT 0, '
             'last_sync INTEGER, '
             "delivery TEXT NOT NULL DEFAULT '', "
+            'upto INTEGER NOT NULL DEFAULT 0, '
+            'window_top INTEGER NOT NULL DEFAULT 0, '
             'PRIMARY KEY (device_key, bbs_key))',
           );
           await db.execute(
@@ -66,6 +68,7 @@ class SqliteBbsStore extends BbsStore {
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _createPaths(db);
           if (oldVersion < 3) await _addDelivery(db);
+          if (oldVersion < 4) await _addWindow(db);
         },
       ),
     );
@@ -90,6 +93,21 @@ class SqliteBbsStore extends BbsStore {
     if (boards.isEmpty) return;
     await db.execute(
       "ALTER TABLE bbs_boards ADD COLUMN delivery TEXT NOT NULL DEFAULT ''",
+    );
+  }
+
+  /// Version 4: the open `X3` window (`upto` and its `top_id`).
+  static Future<void> _addWindow(sqlite.Database db) async {
+    final boards = await db.query(
+      'sqlite_master',
+      where: "type = 'table' AND name = 'bbs_boards'",
+    );
+    if (boards.isEmpty) return;
+    await db.execute(
+      'ALTER TABLE bbs_boards ADD COLUMN upto INTEGER NOT NULL DEFAULT 0',
+    );
+    await db.execute(
+      'ALTER TABLE bbs_boards ADD COLUMN window_top INTEGER NOT NULL DEFAULT 0',
     );
   }
 
@@ -126,6 +144,8 @@ class SqliteBbsStore extends BbsStore {
           : BbsDeliverySettings.fromJson(
               jsonDecode(row['delivery'] as String) as Map<String, dynamic>,
             ),
+      upto: row['upto'] as int,
+      windowTop: row['window_top'] as int,
     );
   }
 
@@ -193,24 +213,10 @@ class SqliteBbsStore extends BbsStore {
     final boardArgs = [deviceKey, bbsKey];
 
     if (board.epoch.isNotEmpty && board.epoch != reply.epoch) {
-      await txn.delete(
-        'bbs_messages',
-        where: _boardWhere,
-        whereArgs: boardArgs,
-      );
-      await txn.delete('bbs_paths', where: _boardWhere, whereArgs: boardArgs);
-      await txn.update(
-        'bbs_boards',
-        {
-          'epoch': reply.epoch,
-          'retention': jsonEncode(reply.retention),
-          'last_id': 0,
-          'del_seq': 0,
-          'last_sync': null,
-        },
-        where: _boardWhere,
-        whereArgs: boardArgs,
-      );
+      await _discard(txn, deviceKey, bbsKey, {
+        'epoch': reply.epoch,
+        'retention': jsonEncode(reply.retention),
+      });
       return false;
     }
 
@@ -256,6 +262,12 @@ class SqliteBbsStore extends BbsStore {
         if (reply.isComplete && reply.deletionSeq > board.deletionSeq)
           'del_seq': reply.deletionSeq,
         if (reply.isComplete) 'last_sync': syncedAt,
+        // `!x` fills ids in rising order: an `X3` window it has passed is
+        // closed.
+        if (board.upto != 0 && lastId >= board.windowTop) ...{
+          'upto': 0,
+          'window_top': 0,
+        },
       },
       where: _boardWhere,
       whereArgs: boardArgs,
@@ -263,6 +275,110 @@ class SqliteBbsStore extends BbsStore {
     await batch.commit(noResult: true);
     return true;
   });
+
+  /// Removes the messages and routes of a board and resets its cursors;
+  /// [values] holds the new epoch and what else changes with it.
+  static Future<void> _discard(
+    sqlite.DatabaseExecutor txn,
+    String deviceKey,
+    String bbsKey,
+    Map<String, Object?> values,
+  ) async {
+    final boardArgs = [deviceKey, bbsKey];
+    await txn.delete('bbs_messages', where: _boardWhere, whereArgs: boardArgs);
+    await txn.delete('bbs_paths', where: _boardWhere, whereArgs: boardArgs);
+    await txn.update(
+      'bbs_boards',
+      {
+        ...values,
+        'last_id': 0,
+        'del_seq': 0,
+        'last_sync': null,
+        'upto': 0,
+        'window_top': 0,
+      },
+      where: _boardWhere,
+      whereArgs: boardArgs,
+    );
+  }
+
+  @override
+  Future<bool> storeRecords(
+    String deviceKey,
+    String bbsKey, {
+    required String epoch,
+    required List<BbsSyncRecord> records,
+    List<int> deletedIds = const [],
+    Map<String, int>? retention,
+  }) => database.transaction((txn) async {
+    await _ensureBoard(txn, deviceKey, bbsKey);
+    final board = (await _board(txn, deviceKey, bbsKey))!;
+    if (board.epoch.isNotEmpty && board.epoch != epoch) return false;
+    final batch = txn.batch();
+    for (final record in records) {
+      batch.insert('bbs_messages', {
+        'device_key': deviceKey,
+        'bbs_key': bbsKey,
+        'id': record.id,
+        'ts': record.timestamp,
+        'category': board.categoryName(record.category),
+        'sender': record.sender,
+        'text': record.text,
+      }, conflictAlgorithm: sqlite.ConflictAlgorithm.ignore);
+    }
+    for (final id in deletedIds) {
+      for (final table in const ['bbs_messages', 'bbs_paths']) {
+        batch.delete(
+          table,
+          where: '$_boardWhere AND id = ?',
+          whereArgs: [deviceKey, bbsKey, id],
+        );
+      }
+    }
+    batch.update(
+      'bbs_boards',
+      {'epoch': epoch, 'retention': ?_json(retention)},
+      where: _boardWhere,
+      whereArgs: [deviceKey, bbsKey],
+    );
+    await batch.commit(noResult: true);
+    return true;
+  });
+
+  static String? _json(Map<String, int>? value) =>
+      value == null ? null : jsonEncode(value);
+
+  @override
+  Future<void> saveSyncCursors(
+    String deviceKey,
+    String bbsKey, {
+    required int lastId,
+    required int deletionSeq,
+    required int upto,
+    required int windowTop,
+    int? syncedAt,
+  }) => database.transaction((txn) async {
+    await _ensureBoard(txn, deviceKey, bbsKey);
+    await txn.update(
+      'bbs_boards',
+      {
+        'last_id': lastId,
+        'del_seq': deletionSeq,
+        'upto': upto,
+        'window_top': windowTop,
+        'last_sync': ?syncedAt,
+      },
+      where: _boardWhere,
+      whereArgs: [deviceKey, bbsKey],
+    );
+  });
+
+  @override
+  Future<void> resetEpoch(String deviceKey, String bbsKey, String epoch) =>
+      database.transaction((txn) async {
+        await _ensureBoard(txn, deviceKey, bbsKey);
+        await _discard(txn, deviceKey, bbsKey, {'epoch': epoch});
+      });
 
   @override
   Future<void> savePostPath(

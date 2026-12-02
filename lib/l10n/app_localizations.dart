@@ -13072,6 +13072,18 @@ abstract class AppLocalizations {
   /// **'Poor connection, continuing from {received} messages…'**
   String bbs_progressResuming(int received);
 
+  /// Progress of a BBS sync session: data parts received of the parts announced
+  ///
+  /// In en, this message translates to:
+  /// **'{received} of {total} parts received'**
+  String bbs_progressParts(int received, int total);
+
+  /// Progress of a BBS sync session while missing parts are asked for again
+  ///
+  /// In en, this message translates to:
+  /// **'{received} of {total} parts received, repair round {round}'**
+  String bbs_progressPartsRepair(int received, int total, int round);
+
   /// No description provided for @modelDownload_notDownloaded.
   ///
   /// In en, this message translates to:

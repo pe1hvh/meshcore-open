@@ -400,6 +400,16 @@ class _BbsScreenState extends State<BbsScreen> {
         l10n.bbs_progressReceiving(progress.received, progress.total),
       BbsSyncStage.receiving => l10n.bbs_progressWaiting,
       BbsSyncStage.resuming => l10n.bbs_progressResuming(progress.received),
+      BbsSyncStage.parts when progress.round > 0 =>
+        l10n.bbs_progressPartsRepair(
+          progress.received,
+          progress.total,
+          progress.round,
+        ),
+      BbsSyncStage.parts => l10n.bbs_progressParts(
+        progress.received,
+        progress.total,
+      ),
     };
   }
 

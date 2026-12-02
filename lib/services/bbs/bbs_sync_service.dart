@@ -64,23 +64,38 @@ enum BbsSyncStage {
 
   /// A reply broke off; a new `!x` from the last whole message is sent.
   resuming,
+
+  /// Data parts of an `X3` session arrive; see [BbsSyncProgress.received],
+  /// [BbsSyncProgress.total] and [BbsSyncProgress.round].
+  parts,
 }
 
 /// Progress of the request to one BBS that runs now.
 class BbsSyncProgress {
-  const BbsSyncProgress(this.stage, {this.received = 0, this.total = 0});
+  const BbsSyncProgress(
+    this.stage, {
+    this.received = 0,
+    this.total = 0,
+    this.round = 0,
+  });
 
   final BbsSyncStage stage;
 
-  /// Messages stored by this sync so far.
+  /// Messages stored by this sync so far; for [BbsSyncStage.parts] the data
+  /// parts of the session that arrived.
   final int received;
 
   /// [received] before the running `!x` plus the messages its reply
-  /// announces; 0 while unknown.
+  /// announces; 0 while unknown. For [BbsSyncStage.parts] the data parts
+  /// of the session.
   final int total;
+
+  /// Repair round (`!xr` sent) of the running `X3` session; 0 before the
+  /// first.
+  final int round;
 }
 
-enum _ReplyKind { help, sync, post }
+enum _ReplyKind { help, sync, post, x3 }
 
 /// Collects the DMs of one reply. The BBS sends the next DM only after the
 /// ACK of the previous one, so parts arrive in order.
@@ -89,6 +104,7 @@ class _PendingReply {
     this.kind, {
     this.sinceId = 0,
     this.sinceDeletion = 0,
+    this.upto = 0,
     this.knownEpoch = '',
   });
 
@@ -98,6 +114,9 @@ class _PendingReply {
   /// copy: a reply to an older request is recognised with them.
   final int sinceId;
   final int sinceDeletion;
+
+  /// `upto` of the `!xs` this `X3` header answers.
+  final int upto;
   final String knownEpoch;
 
   final List<String> chunks = [];
@@ -141,6 +160,7 @@ class _PendingReply {
     if (kind == _ReplyKind.help) {
       return chunks.isNotEmpty || chunk.split('\n').first.trim() == 'BBS';
     }
+    if (kind == _ReplyKind.x3) return chunks.isEmpty && _answersSession(chunk);
     if (chunks.isEmpty) {
       if (chunk.startsWith('Usage: !x')) return true;
       if (chunk.startsWith('${BbsProtocol.syncHeaderTag}|')) {
@@ -201,6 +221,19 @@ class _PendingReply {
       return false;
     }
     return header[7] == '$sinceId' && header[8] == '$sinceDeletion';
+  }
+
+  /// An `X3` header that repeats the cursors of this `!xs`.
+  bool _answersSession(String chunk) {
+    try {
+      final header = BbsProtocol.parseX3Header(chunk);
+      return header != null &&
+          header.sinceId == sinceId &&
+          header.sinceDeletion == sinceDeletion &&
+          header.upto == upto;
+    } on FormatException {
+      return false;
+    }
   }
 
   static bool _isDigit(int codeUnit) => codeUnit >= 0x30 && codeUnit <= 0x39;
@@ -282,7 +315,7 @@ class _PendingReply {
   }
 
   bool _isComplete() {
-    if (kind == _ReplyKind.post) return true;
+    if (kind == _ReplyKind.post || kind == _ReplyKind.x3) return true;
     if (kind == _ReplyKind.help) {
       return BbsProtocol.parseHelp(text)?.isNotEmpty ?? false;
     }
@@ -331,6 +364,110 @@ class _PendingReply {
   void cancel() => _finish(chunks.isEmpty ? null : text);
 }
 
+/// One running `X3` session: the header and the data parts that arrived.
+class _X3Session {
+  _X3Session(this.header, this.knownCategories) : expectedLast = header.parts;
+
+  final BbsX3Header header;
+
+  /// Category abbreviations the board knew when the session started.
+  final Set<String> knownCategories;
+
+  String get tag => header.tag;
+
+  /// Payload per part index.
+  final Map<int, String> payloads = {};
+
+  /// Ids stored by this session, deletions removed, and whether its
+  /// retention was stored.
+  final Set<int> storedIds = {};
+  final Set<int> deletedIds = {};
+  bool retentionStored = false;
+
+  /// An `R|` line names a category the board does not know: records are
+  /// held back until `!h x` brought the categories.
+  bool categoriesStale = false;
+
+  /// `!h x` was asked after this session; no records are held back any
+  /// more.
+  bool categoriesChecked = false;
+
+  /// New parts so far; a duplicate does not count.
+  int arrivals = 0;
+
+  /// Highest index the BBS sends in the current round: [BbsX3Header.parts]
+  /// after the header, the highest listed index after an `!xr`.
+  int expectedLast;
+  bool lastExpectedArrived = false;
+
+  /// `!xr` sent in this session.
+  int repairs = 0;
+
+  /// The BBS answered `X3|<tag>|gone`.
+  bool gone = false;
+  bool cancelled = false;
+  Completer<void>? _signal;
+
+  bool get complete => payloads.length >= header.parts;
+
+  List<int> get missing => [
+    for (var index = 1; index <= header.parts; index++)
+      if (!payloads.containsKey(index)) index,
+  ];
+
+  /// Takes [part]; `false` for a duplicate or an index outside the session.
+  bool add(BbsX3Part part) {
+    if (part.index > header.parts || payloads.containsKey(part.index)) {
+      return false;
+    }
+    payloads[part.index] = part.payload;
+    arrivals++;
+    if (part.index >= expectedLast) lastExpectedArrived = true;
+    _wake();
+    return true;
+  }
+
+  /// Starts a repair round for the parts with [indexes].
+  void expect(List<int> indexes) {
+    expectedLast = indexes.reduce((a, b) => a > b ? a : b);
+    lastExpectedArrived = false;
+  }
+
+  void markGone() {
+    gone = true;
+    _wake();
+  }
+
+  void cancel() {
+    cancelled = true;
+    _wake();
+  }
+
+  bool get ended => complete || gone || cancelled;
+
+  /// Whether a new part arrived after [seen] arrivals, waiting at most
+  /// [timeout]; returns early when the session ends.
+  Future<bool> waitForPart(int seen, Duration timeout) async {
+    if (arrivals > seen || ended) return arrivals > seen;
+    final signal = _signal ??= Completer<void>();
+    try {
+      await signal.future.timeout(timeout);
+    } on TimeoutException {
+      // No part within the timeout.
+    }
+    return arrivals > seen;
+  }
+
+  void _wake() {
+    final signal = _signal;
+    _signal = null;
+    if (signal != null && !signal.isCompleted) signal.complete();
+  }
+}
+
+/// How an `X3` session ended.
+enum _SessionEnd { complete, incomplete, gone, cancelled }
+
 /// Keeps the local copy of meshcore-gui BBS boards up to date with `!h x`
 /// and `!x` over DM. Replies are taken from the connector before they reach
 /// the chat, so they cost no unread count or notification.
@@ -342,6 +479,12 @@ class _PendingReply {
 /// reply part arrives. Where inflating is available the app asks for a
 /// compressed reply; a BBS before 1.26.4 answers with its usage line, after
 /// which this BBS is asked without compression.
+///
+/// A BBS with meshcore-gui 1.28.0 or later is synced with `X3` sessions
+/// (`!xs`): a header, then data parts as `TXT_TYPE_CLI_DATA` DMs without
+/// ACK, newest record first; missing parts are asked for again with `!xr`.
+/// A BBS that confirms `!xs` but sends no header is synced with `!x` until
+/// the app restarts.
 class BbsSyncService extends ChangeNotifier {
   BbsSyncService(this._connector, this._store) {
     _connector.addContactMessageInterceptor(_claim);
@@ -422,6 +565,32 @@ class BbsSyncService extends ChangeNotifier {
   /// `!x` requests per sync, a guard against a BBS that keeps resetting.
   static const int maxRounds = 100;
 
+  /// Interval between the data parts of the BBS node (`SYNC_PART_INTERVAL`
+  /// in meshcore-gui); the app cannot read the BBS config.
+  static const Duration x3PartInterval = Duration(seconds: 3);
+
+  /// Margin on top of two [x3PartInterval]s before the app takes the
+  /// silence as lost parts.
+  static const Duration x3SilenceMargin = Duration(seconds: 4);
+
+  /// Repair rounds (`!xr`) without any new part of the session in between,
+  /// before the session ends incomplete.
+  static const int syncMaxRepairRounds = 3;
+
+  /// Sync with `X3` sessions where the BBS supports them. Tests of the `!x`
+  /// path switch it off.
+  @visibleForTesting
+  bool x3 = true;
+
+  /// Replaces `a × w` from `!h x` (the wait for the header and for the
+  /// first data part) in tests.
+  @visibleForTesting
+  Duration? x3Wait;
+
+  /// Replaces `2 × interval + margin` (silence between data parts) in tests.
+  @visibleForTesting
+  Duration? x3Silence;
+
   /// Replaces the path-based request timeout in tests; the flood minimum
   /// wait of the BBS is then left out of the reply window.
   @visibleForTesting
@@ -457,6 +626,16 @@ class BbsSyncService extends ChangeNotifier {
   String? _knownBbsDevice;
   final Set<String> _plainOnly = {};
   final Set<String> _posting = {};
+
+  /// BBS nodes that confirmed `!xs` but sent no `X3` header: synced with
+  /// `!x` until the app restarts.
+  final Set<String> _noX3 = {};
+
+  /// The running `X3` session per BBS node.
+  final Map<String, _X3Session> _sessions = {};
+
+  /// ACK hashes of `!xr` commands.
+  final Map<int, Completer<void>> _repairAcks = {};
 
   BbsStore get store => _store;
 
@@ -616,6 +795,15 @@ class BbsSyncService extends ChangeNotifier {
           return BbsSyncResult.noReply;
         }
       }
+      if (x3 && !_noX3.contains(key)) {
+        final result = await _syncX3(bbs, device);
+        if (result != null) return result;
+        _noX3.add(key);
+        appLogger.info(
+          'BBS ${bbs.name}: no X3 header, synced with !x until restart',
+          tag: 'BBS',
+        );
+      }
       var categoriesChecked = false;
       for (var round = 0; round < maxRounds; round++) {
         board = await _store.board(device, key) ?? const BbsBoard();
@@ -759,12 +947,14 @@ class BbsSyncService extends ChangeNotifier {
   /// repeat. The command is sent again (up to [attempts] times) only while
   /// neither the ACK of the BBS node nor a reply part arrived within the
   /// request timeout. After that each reply part may take [retryWindow]: the
-  /// time the BBS needs to try a part, from its delivery settings.
+  /// time the BBS needs to try a part, from its delivery settings, or
+  /// [replyWindow] when given.
   Future<String?> _request(
     Contact bbs,
     String command,
     _PendingReply pending, {
     int attempts = maxAttempts,
+    Duration? replyWindow,
   }) async {
     final key = bbs.publicKeyHex;
     final timestamp = _nowSeconds;
@@ -782,11 +972,9 @@ class BbsSyncService extends ChangeNotifier {
       final delivery = await _deliveryFor(key);
       for (var attempt = 0; attempt < attempts; attempt++) {
         final timeout = await _send(bbs, command, attempt, timestamp, pending);
-        window = retryWindow(
-          timeout,
-          replyTimeout ?? _floodTimeout(bbs),
-          delivery,
-        );
+        window =
+            replyWindow ??
+            retryWindow(timeout, replyTimeout ?? _floodTimeout(bbs), delivery);
         if (await pending.waitForArrival(timeout)) break;
       }
       // Without arrival a `!p` is still awaited: it is never sent again, and
@@ -819,26 +1007,46 @@ class BbsSyncService extends ChangeNotifier {
     int attempt,
     int timestamp,
     _PendingReply pending,
-  ) async {
-    final selection = await _connector.preparePathForContactSend(bbs);
-    final self = _connector.selfPublicKey;
-    if (self != null) {
-      // The command goes out unchanged (no SMAZ or Cyr2Lat), so the hash is
-      // taken over the command as sent.
-      final hash = MessageRetryService.computeExpectedAckHash(
-        timestamp,
-        attempt,
-        command,
-        self,
-      );
-      _expectedAcks[hash] = pending;
-    }
+  ) {
     if (!pending.arrived) {
       final resuming =
           _progress[bbs.publicKeyHex]?.stage == BbsSyncStage.resuming;
       _setProgress(
         bbs.publicKeyHex,
         resuming ? BbsSyncStage.resuming : BbsSyncStage.requestSent,
+      );
+    }
+    return _transmit(
+      bbs,
+      command,
+      attempt,
+      timestamp,
+      (hash) => _expectedAcks[hash] = pending,
+    );
+  }
+
+  /// Sends [command] to [bbs] as attempt [attempt] with [timestamp];
+  /// [onAckHash] gets the ACK hash before the frame goes out. Returns the
+  /// request timeout for the route used.
+  Future<Duration> _transmit(
+    Contact bbs,
+    String command,
+    int attempt,
+    int timestamp,
+    void Function(int hash) onAckHash,
+  ) async {
+    final selection = await _connector.preparePathForContactSend(bbs);
+    final self = _connector.selfPublicKey;
+    if (self != null) {
+      // The command goes out unchanged (no SMAZ or Cyr2Lat), so the hash is
+      // taken over the command as sent.
+      onAckHash(
+        MessageRetryService.computeExpectedAckHash(
+          timestamp,
+          attempt,
+          command,
+          self,
+        ),
       );
     }
     appLogger.info('BBS → $command (try ${attempt + 1})', tag: 'BBS');
@@ -872,6 +1080,12 @@ class BbsSyncService extends ChangeNotifier {
 
   /// Marks the request whose ACK hash this is as arrived.
   bool _confirm(int ackHash) {
+    final repair = _repairAcks.remove(ackHash);
+    if (repair != null) {
+      if (!repair.isCompleted) repair.complete();
+      appLogger.info('BBS !xr confirmed by the BBS node', tag: 'BBS');
+      return true;
+    }
     final pending = _expectedAcks.remove(ackHash);
     if (pending == null) return false;
     final key = _pending.entries
@@ -891,8 +1105,15 @@ class BbsSyncService extends ChangeNotifier {
   /// Takes the DMs of a reply in progress, late copies of parts that were
   /// already taken, and leftovers of an older sync reply away from the chat.
   bool _claim(Message message) {
-    if (message.isCli) return false;
+    if (message.isCli) return _claimX3Part(message);
     final key = message.senderKeyHex;
+    final goneTag = BbsProtocol.parseX3Gone(message.text);
+    final session = _sessions[key];
+    if (goneTag != null && session != null && session.tag == goneTag) {
+      appLogger.info('BBS X3 session $goneTag gone', tag: 'BBS');
+      session.markGone();
+      return true;
+    }
     final id = '${message.timestamp.millisecondsSinceEpoch}|${message.text}';
     final pending = _pending[key];
     if (pending != null) {
@@ -988,6 +1209,323 @@ class BbsSyncService extends ChangeNotifier {
     final previous = _applying[key] ?? Future<void>.value();
     // _applyPart never fails, so one bad part cannot block later ones.
     _applying[key] = previous.then((_) => _applyPart(key, pending));
+  }
+
+  /// Takes a `TXT_TYPE_CLI_DATA` DM of a BBS node in the form of an `X3`
+  /// data part away from the chat. A part of the running session is
+  /// stored; a part of another session, or with a flag other than
+  /// [BbsProtocol.x3PlainFlag], is dropped. Other CLI DMs are left alone.
+  bool _claimX3Part(Message message) {
+    final key = message.senderKeyHex;
+    final session = _sessions[key];
+    if (session == null && !_knownBbs.contains(key)) return false;
+    final part = BbsProtocol.parseX3Part(message.text);
+    if (part == null) return false;
+    if (session == null || part.tag != session.tag) {
+      appLogger.info(
+        'BBS: X3 part ${part.tag}|${part.index} of no running session dropped',
+        tag: 'BBS',
+      );
+      return true;
+    }
+    if (part.flag != BbsProtocol.x3PlainFlag) {
+      appLogger.info(
+        'BBS: X3 part ${part.index} with flag ${part.flag} ignored',
+        tag: 'BBS',
+      );
+      return true;
+    }
+    if (session.add(part)) {
+      _lastActivity[key] = DateTime.now();
+      appLogger.info(
+        'BBS X3 part ${part.index}/${session.header.parts} received',
+        tag: 'BBS',
+      );
+      _x3Progress(key, session);
+      final previous = _applying[key] ?? Future<void>.value();
+      _applying[key] = previous.then((_) => _storeX3(key, session));
+    }
+    return true;
+  }
+
+  /// `a × w` from the delivery settings of [key] (`!h x`): how long the
+  /// app waits for the `X3` header after the ACK of `!xs`, and for the
+  /// first data part after the header.
+  Future<Duration> _x3WaitFor(String key) async {
+    final override = x3Wait;
+    if (override != null) return override;
+    final device = deviceKey;
+    final delivery =
+        (device == null ? null : (await _store.board(device, key))?.delivery) ??
+        BbsDeliverySettings.defaults;
+    return delivery.floodMinWait * delivery.attempts;
+  }
+
+  Duration get _x3SilenceWait =>
+      x3Silence ?? x3PartInterval * 2 + x3SilenceMargin;
+
+  /// Syncs [bbs] with `X3` sessions until the copy is complete or a
+  /// session stays incomplete. `null` when the BBS confirmed `!xs` but sent
+  /// no header within `a × w`: it does not know `X3`.
+  Future<BbsSyncResult?> _syncX3(Contact bbs, String device) async {
+    final key = bbs.publicKeyHex;
+    for (var round = 0; round < maxRounds; round++) {
+      final board = await _store.board(device, key) ?? const BbsBoard();
+      final pending = _PendingReply(
+        _ReplyKind.x3,
+        sinceId: board.lastId,
+        sinceDeletion: board.deletionSeq,
+        upto: board.upto,
+        knownEpoch: board.epoch,
+      );
+      final raw = await _request(
+        bbs,
+        BbsProtocol.sessionCommand(board.lastId, board.deletionSeq, board.upto),
+        pending,
+        replyWindow: await _x3WaitFor(key),
+      );
+      if (raw == null) {
+        if (!pending.arrived) {
+          return round > 0 ? BbsSyncResult.incomplete : BbsSyncResult.noReply;
+        }
+        return null;
+      }
+      final header = BbsProtocol.parseX3Header(raw)!;
+      appLogger.info(
+        'BBS X3 session ${header.tag}: ${header.parts} part(s), '
+        '${header.count} record(s), more ${header.more ? 1 : 0}',
+        tag: 'BBS',
+      );
+      if (board.epoch.isNotEmpty && board.epoch != header.epoch) {
+        // The local copy was discarded; start again from `!xs 0 0 0`.
+        await _store.resetEpoch(device, key, header.epoch);
+        _storedIds[key]?.clear();
+        _revision[key] = revision(key) + 1;
+        notifyListeners();
+        continue;
+      }
+      final end = await _runSession(bbs, device, board, header);
+      switch (end) {
+        case _SessionEnd.cancelled:
+          return BbsSyncResult.failed;
+        case _SessionEnd.incomplete:
+          return BbsSyncResult.incomplete;
+        case _SessionEnd.gone:
+          continue;
+        case _SessionEnd.complete:
+          final after = await _store.board(device, key) ?? const BbsBoard();
+          if (after.upto == 0) {
+            await _store.purgeExpired(device, key, now: _nowSeconds);
+            return BbsSyncResult.done;
+          }
+      }
+    }
+    return BbsSyncResult.incomplete;
+  }
+
+  /// Receives the data parts of the session of [header], asks for missing
+  /// parts with `!xr`, and stores the cursors when the session ends.
+  Future<_SessionEnd> _runSession(
+    Contact bbs,
+    String device,
+    BbsBoard board,
+    BbsX3Header header,
+  ) async {
+    final key = bbs.publicKeyHex;
+    final session = _X3Session(header, {
+      for (final category in board.categories) category.abbreviation,
+    });
+    _sessions[key] = session;
+    try {
+      _x3Progress(key, session);
+      var seen = 0;
+      var wait = await _x3WaitFor(key);
+      var counted = 0;
+      var newSinceRepair = false;
+      while (!session.ended) {
+        final arrived = await session.waitForPart(seen, wait);
+        if (arrived) {
+          seen = session.arrivals;
+          newSinceRepair = true;
+        }
+        if (session.ended) break;
+        if (arrived && !session.lastExpectedArrived) {
+          wait = _x3SilenceWait;
+          continue;
+        }
+        // The last expected part arrived, or the parts stopped: a repair
+        // round. It counts only when no part arrived since the last one.
+        if (!newSinceRepair) {
+          if (counted >= syncMaxRepairRounds) break;
+          counted++;
+        }
+        newSinceRepair = false;
+        final command = BbsProtocol.repairCommand(session.tag, session.missing);
+        if (command == null) break;
+        session.expect(BbsProtocol.decodeIndexes(command.split(' ').last));
+        session.repairs++;
+        _x3Progress(key, session);
+        await _sendRepair(bbs, command, session);
+        wait = _x3SilenceWait;
+      }
+      await _applying[key];
+      if (session.cancelled) return _SessionEnd.cancelled;
+      if (session.categoriesStale) {
+        // Records with an unknown category were held back.
+        await _fetchCategories(bbs, device);
+        session.categoriesChecked = true;
+        await _storeX3(key, session);
+      }
+      await _saveCursors(device, key, session);
+      if (session.gone) return _SessionEnd.gone;
+      return session.complete ? _SessionEnd.complete : _SessionEnd.incomplete;
+    } finally {
+      if (identical(_sessions[key], session)) _sessions.remove(key);
+    }
+  }
+
+  /// Sends the `!xr` [command]; again with the same timestamp while
+  /// neither its ACK nor a new part of [session] arrived.
+  Future<void> _sendRepair(
+    Contact bbs,
+    String command,
+    _X3Session session,
+  ) async {
+    final timestamp = _nowSeconds;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      final ack = Completer<void>();
+      int? hash;
+      final seen = session.arrivals;
+      final timeout = await _transmit(bbs, command, attempt, timestamp, (h) {
+        hash = h;
+        _repairAcks[h] = ack;
+      });
+      await Future.any([ack.future, session.waitForPart(seen, timeout)]);
+      if (hash != null) _repairAcks.remove(hash);
+      if (ack.isCompleted || session.arrivals > seen || session.ended) return;
+    }
+  }
+
+  /// Stores the whole records, deletions and retention of [session] that
+  /// are not stored yet (§3.5: an id already present is left as it is).
+  Future<void> _storeX3(String key, _X3Session session) async {
+    final device = deviceKey;
+    if (device == null) return;
+    final header = session.header;
+    final content = BbsProtocol.assembleX3(session.payloads, header.parts);
+    if (!session.categoriesChecked &&
+        content.retention.keys.any(
+          (abbreviation) =>
+              abbreviation != BbsBoard.otherCategories &&
+              !session.knownCategories.contains(abbreviation),
+        )) {
+      session.categoriesStale = true;
+      return;
+    }
+    final records = [
+      for (final record in content.records)
+        if (!session.storedIds.contains(record.id)) record,
+    ];
+    final deleted = [
+      for (final id in content.deletedIds)
+        if (!session.deletedIds.contains(id)) id,
+    ];
+    final retention = content.retentionComplete && !session.retentionStored
+        ? content.retention
+        : null;
+    if (records.isEmpty && deleted.isEmpty && retention == null) return;
+    try {
+      final stored = await _store.storeRecords(
+        device,
+        key,
+        epoch: header.epoch,
+        records: records,
+        deletedIds: deleted,
+        retention: retention,
+      );
+      if (!stored) return;
+      session.storedIds.addAll(records.map((record) => record.id));
+      session.deletedIds.addAll(deleted);
+      if (retention != null) session.retentionStored = true;
+      _storedIds[key]?.addAll(records.map((record) => record.id));
+      _revision[key] = revision(key) + 1;
+      notifyListeners();
+    } on Object catch (error) {
+      appLogger.warn('BBS X3 part not stored: $error', tag: 'BBS');
+    }
+  }
+
+  /// Moves the cursors after [session] (§3.5). Complete: `since_del` moves
+  /// to `del_seq`; with `more = 1` the next `!xs` asks below the lowest id
+  /// of the session, otherwise `since_id` moves to the top of the window
+  /// and the window closes. Incomplete: `upto` becomes the lowest whole
+  /// record of the parts that arrived from part 1 on, and `since_del` moves
+  /// only when all `-` lines arrived.
+  Future<void> _saveCursors(
+    String device,
+    String key,
+    _X3Session session,
+  ) async {
+    final header = session.header;
+    final content = BbsProtocol.assembleX3(session.payloads, header.parts);
+    final board = await _store.board(device, key) ?? const BbsBoard();
+    var lastId = board.lastId;
+    var deletionSeq = board.deletionSeq;
+    var upto = board.upto;
+    var windowTop = board.windowTop;
+    int? syncedAt;
+    final ids = content.records.map((record) => record.id);
+    final lowest = ids.isEmpty ? null : ids.reduce((a, b) => a < b ? a : b);
+    if (session.complete) {
+      if (header.deletionSeq > deletionSeq) deletionSeq = header.deletionSeq;
+      if (header.more && lowest != null) {
+        upto = lowest;
+        if (header.topId > windowTop) windowTop = header.topId;
+      } else {
+        for (final top in [windowTop, header.topId]) {
+          if (top > lastId) lastId = top;
+        }
+        upto = 0;
+        windowTop = 0;
+        syncedAt = _nowSeconds;
+      }
+    } else {
+      final low = content.lowestInRun;
+      if (low != null) {
+        upto = low;
+        if (header.topId > windowTop) windowTop = header.topId;
+      }
+      if (content.retentionComplete && header.deletionSeq > deletionSeq) {
+        deletionSeq = header.deletionSeq;
+      }
+    }
+    await _store.saveSyncCursors(
+      device,
+      key,
+      lastId: lastId,
+      deletionSeq: deletionSeq,
+      upto: upto,
+      windowTop: windowTop,
+      syncedAt: syncedAt,
+    );
+    appLogger.info(
+      'BBS X3 session ${header.tag} '
+      '${session.complete ? 'complete' : 'incomplete'} '
+      '(${session.payloads.length}/${header.parts} parts, '
+      '${session.repairs} repair round(s)), next !xs '
+      '$lastId $deletionSeq $upto',
+      tag: 'BBS',
+    );
+  }
+
+  void _x3Progress(String key, _X3Session session) {
+    _progress[key] = BbsSyncProgress(
+      BbsSyncStage.parts,
+      received: session.payloads.length,
+      total: session.header.parts,
+      round: session.repairs,
+    );
+    notifyListeners();
   }
 
   /// Applies a part that arrived after its request ended: the whole records
@@ -1099,6 +1637,10 @@ class BbsSyncService extends ChangeNotifier {
       pending.cancel();
     }
     _pending.clear();
+    for (final session in _sessions.values) {
+      session.cancel();
+    }
+    _sessions.clear();
     super.dispose();
   }
 }

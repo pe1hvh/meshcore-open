@@ -111,6 +111,8 @@ class BbsBoard {
     this.deletionSeq = 0,
     this.lastSync,
     this.delivery,
+    this.upto = 0,
+    this.windowTop = 0,
   });
 
   /// Retention used while the BBS has not reported one.
@@ -140,6 +142,15 @@ class BbsBoard {
   /// Delivery settings from the last `!h x` reply; `null` before the app
   /// asked for them.
   final BbsDeliverySettings? delivery;
+
+  /// Upper bound of the next `!xs`: only ids below it are asked for; `0` =
+  /// no bound. Set while an `X3` window (the ids between [lastId] and this
+  /// bound) is still open.
+  final int upto;
+
+  /// `top_id` of the open `X3` window: [lastId] moves to it once the window
+  /// is closed; `0` while no window is open.
+  final int windowTop;
 
   /// Full category name for an abbreviation from a sync record. A category
   /// that is no longer configured already arrives with its full name.

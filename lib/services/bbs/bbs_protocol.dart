@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../connector/meshcore_protocol.dart';
 import '../../models/bbs_board.dart';
 import '../../models/bbs_message.dart';
 import 'bbs_inflate.dart';
@@ -93,6 +94,104 @@ class BbsSyncReply {
   ];
 }
 
+/// Part 0 of an `X3` session (meshcore-gui 1.28.0), the reply to `!xs`:
+/// `X3|<tag>|<epoch>|<parts>|<n>|<more>|<del_seq>|<top_id>|<since_id>|`
+/// `<since_del>|<upto>|<dict>`.
+class BbsX3Header {
+  const BbsX3Header({
+    required this.tag,
+    required this.epoch,
+    required this.parts,
+    required this.count,
+    required this.more,
+    required this.deletionSeq,
+    required this.topId,
+    required this.sinceId,
+    required this.sinceDeletion,
+    required this.upto,
+  });
+
+  /// Identifies the session; every data part starts with it.
+  final String tag;
+  final String epoch;
+
+  /// Number of data parts (indexes `1..parts`).
+  final int parts;
+
+  /// Records in this session.
+  final int count;
+
+  /// Older records below the lowest id of this session remain.
+  final bool more;
+
+  /// `since_del` once all `-` lines of the session arrived.
+  final int deletionSeq;
+
+  /// Highest record id in this session; `0` when [count] is `0`.
+  final int topId;
+
+  /// Cursors of the `!xs` this header answers.
+  final int sinceId;
+  final int sinceDeletion;
+  final int upto;
+}
+
+/// One data part of an `X3` session: `<tag>|<index>|<f><payload>`, sent as
+/// a `TXT_TYPE_CLI_DATA` DM.
+class BbsX3Part {
+  const BbsX3Part({
+    required this.tag,
+    required this.index,
+    required this.flag,
+    required this.payload,
+  });
+
+  final String tag;
+
+  /// `1..parts` of the header.
+  final int index;
+
+  /// [BbsProtocol.x3PlainFlag] for plain text lines; other flags are
+  /// reserved.
+  final String flag;
+
+  /// Whole lines of plain text, each ending with `\n`.
+  final String payload;
+}
+
+/// What the parts of an `X3` session that arrived so far hold.
+class BbsX3Content {
+  const BbsX3Content({
+    required this.retention,
+    required this.retentionComplete,
+    required this.deletedIds,
+    required this.records,
+    required this.run,
+    required this.lowestInRun,
+  });
+
+  /// Days per category abbreviation from the `R|` lines that arrived.
+  final Map<String, int> retention;
+
+  /// Every `R|` and `-` line of the session arrived: the run from part 1
+  /// reaches a record line, or every part arrived.
+  final bool retentionComplete;
+
+  /// Ids from the `-` lines that arrived.
+  final List<int> deletedIds;
+
+  /// Whole records, in descending id: a record whose `+` lines may still
+  /// be in a part that did not arrive is left out.
+  final List<BbsSyncRecord> records;
+
+  /// Number of parts `1..run` that all arrived.
+  final int run;
+
+  /// Lowest id of the whole records that start in parts `1..run`; `null`
+  /// when there is none.
+  final int? lowestInRun;
+}
+
 /// Commands and reply parsers for the meshcore-gui BBS (DM commands
 /// `!h x`, `!x` and `!p`). A reply that spans several DMs is passed in as
 /// the DM texts joined with `\n`.
@@ -116,6 +215,230 @@ class BbsProtocol {
 
   /// `!x` asks for a compressed reply with this flag after both numbers.
   static const String compressFlag = 'z';
+
+  /// Header tag of an `X3` session reply (meshcore-gui 1.28.0).
+  static const String x3HeaderTag = 'X3';
+
+  /// Last field of the reply to an `!xr` for a session the BBS no longer
+  /// has: `X3|<tag>|gone`.
+  static const String x3Gone = 'gone';
+
+  /// Flag of a data part with plain text lines; the only flag in this
+  /// version.
+  static const String x3PlainFlag = 'P';
+
+  /// Starts an `X3` session: records with `since_id < id`, below [upto]
+  /// when it is not `0`, newest first. The `z` flag is not sent.
+  static String sessionCommand(int sinceId, int sinceDeletion, int upto) =>
+      '!xs $sinceId $sinceDeletion $upto';
+
+  /// Asks the BBS to send the parts with [missing] indexes of session [tag]
+  /// again. Only the lowest indexes that fit one DM of [maxBytes] are
+  /// listed; the rest follows in a next round. `null` when [missing] is
+  /// empty.
+  static String? repairCommand(
+    String tag,
+    Iterable<int> missing, {
+    int maxBytes = maxTextPayloadBytes,
+  }) {
+    final prefix = '!xr $tag ';
+    var list = '';
+    for (final token in _indexTokens(missing)) {
+      final next = list.isEmpty ? token : '$list,$token';
+      if (utf8.encode('$prefix$next').length > maxBytes) {
+        if (list.isEmpty) return null;
+        break;
+      }
+      list = next;
+    }
+    return list.isEmpty ? null : '$prefix$list';
+  }
+
+  /// Comma-separated indexes with ranges, as `!xr` lists them:
+  /// `3,7,12-14`.
+  static String encodeIndexes(Iterable<int> indexes) =>
+      _indexTokens(indexes).join(',');
+
+  /// The indexes in a `!xr` list, for tests and logs.
+  static List<int> decodeIndexes(String list) => [
+    for (final token in list.split(','))
+      if (token.contains('-'))
+        for (
+          var i = _number(token.substring(0, token.indexOf('-')));
+          i <= _number(token.substring(token.indexOf('-') + 1));
+          i++
+        )
+          i
+      else
+        _number(token),
+  ];
+
+  /// Rising single indexes and runs of three or more as `a-b`.
+  static List<String> _indexTokens(Iterable<int> indexes) {
+    final sorted = indexes.toSet().toList()..sort();
+    final tokens = <String>[];
+    var i = 0;
+    while (i < sorted.length) {
+      var j = i;
+      while (j + 1 < sorted.length && sorted[j + 1] == sorted[j] + 1) {
+        j++;
+      }
+      if (j - i >= 2) {
+        tokens.add('${sorted[i]}-${sorted[j]}');
+      } else {
+        for (var k = i; k <= j; k++) {
+          tokens.add('${sorted[k]}');
+        }
+      }
+      i = j + 1;
+    }
+    return tokens;
+  }
+
+  /// The header of an `X3` session, or `null` when [text] is no `X3`
+  /// header. Throws [FormatException] for a malformed header.
+  static BbsX3Header? parseX3Header(String text) {
+    final line = text.split('\n').first.trim();
+    if (!line.startsWith('$x3HeaderTag|')) return null;
+    final fields = line.split('|');
+    if (fields.length == 3 && fields[2] == x3Gone) return null;
+    if (fields.length != 12) {
+      throw FormatException('Invalid X3 header', line);
+    }
+    return BbsX3Header(
+      tag: fields[1],
+      epoch: fields[2],
+      parts: _number(fields[3]),
+      count: _number(fields[4]),
+      more: _number(fields[5]) == 1,
+      deletionSeq: _number(fields[6]),
+      topId: _number(fields[7]),
+      sinceId: _number(fields[8]),
+      sinceDeletion: _number(fields[9]),
+      upto: _number(fields[10]),
+    );
+  }
+
+  /// The tag of an `X3|<tag>|gone` reply; `null` for any other text.
+  static String? parseX3Gone(String text) {
+    final fields = text.trim().split('|');
+    return fields.length == 3 && fields[0] == x3HeaderTag && fields[2] == x3Gone
+        ? fields[1]
+        : null;
+  }
+
+  static final RegExp _x3Part = RegExp(
+    r'^([A-Za-z0-9+/]{2})\|(\d+)\|([A-Za-z])',
+  );
+
+  /// A data part of an `X3` session, or `null` when [text] does not have
+  /// the form `<tag>|<index>|<f>…`.
+  static BbsX3Part? parseX3Part(String text) {
+    final match = _x3Part.firstMatch(text);
+    if (match == null) return null;
+    final index = int.tryParse(match.group(2)!);
+    if (index == null || index < 1) return null;
+    return BbsX3Part(
+      tag: match.group(1)!,
+      index: index,
+      flag: match.group(3)!,
+      payload: text.substring(match.end),
+    );
+  }
+
+  /// Reads the plain [payloads] (by part index) of a session with [parts]
+  /// data parts. Every part holds whole lines; only a record longer than
+  /// one part goes on with `+` lines in the next part(s). A record counts
+  /// as whole once the line after it arrived, or when it ends the last
+  /// part. Lines that cannot be read are skipped.
+  static BbsX3Content assembleX3(Map<int, String> payloads, int parts) {
+    final retention = <String, int>{};
+    final deletedIds = <int>[];
+    final records = <BbsSyncRecord>[];
+    var run = 0;
+    while (run < parts && payloads.containsKey(run + 1)) {
+      run++;
+    }
+    var recordInRun = false;
+    int? lowestInRun;
+    StringBuffer? open;
+    int? openId;
+    var openPart = 0;
+
+    void close() {
+      final text = open;
+      open = null;
+      if (text == null) return;
+      final BbsSyncRecord record;
+      try {
+        record = _record(text.toString());
+      } on FormatException {
+        return;
+      }
+      records.add(record);
+      if (openPart <= run &&
+          (lowestInRun == null || record.id < lowestInRun!)) {
+        lowestInRun = record.id;
+      }
+    }
+
+    for (var index = 1; index <= parts; index++) {
+      final payload = payloads[index];
+      if (payload == null) {
+        // The record may go on in the missing part.
+        open = null;
+        continue;
+      }
+      for (final line in payload.split('\n')) {
+        if (line.isEmpty) continue;
+        if (line.startsWith('+')) {
+          final separator = line.indexOf('|');
+          final id = separator < 0
+              ? null
+              : int.tryParse(line.substring(1, separator));
+          if (open != null && id == openId) {
+            open!.write(line.substring(separator + 1));
+          } else {
+            close();
+          }
+          continue;
+        }
+        close();
+        try {
+          if (line.startsWith('R|')) {
+            for (final item in line.substring(2).split(',')) {
+              final separator = item.lastIndexOf(':');
+              if (separator <= 0) continue;
+              retention[item.substring(0, separator)] = _number(
+                item.substring(separator + 1),
+              );
+            }
+          } else if (line.startsWith('-')) {
+            deletedIds.addAll(line.substring(1).split(',').map(_number));
+          } else if (_isDigit(line.codeUnitAt(0))) {
+            final separator = line.indexOf('|');
+            openId = _number(
+              separator < 0 ? line : line.substring(0, separator),
+            );
+            open = StringBuffer(line);
+            openPart = index;
+            if (index <= run) recordInRun = true;
+          }
+        } on FormatException {
+          continue;
+        }
+      }
+    }
+    close();
+    return BbsX3Content(
+      retention: retention,
+      retentionComplete: recordInRun || run == parts,
+      deletedIds: deletedIds,
+      records: records,
+      run: run,
+      lowestInRun: lowestInRun,
+    );
+  }
 
   static String syncCommand(
     int sinceId,
@@ -148,6 +471,7 @@ class BbsProtocol {
     if (text.isEmpty) return false;
     if (text.startsWith('$syncHeaderTag|') ||
         text.startsWith('$syncEchoHeaderTag|') ||
+        text.startsWith('$x3HeaderTag|') ||
         text.startsWith(compressedTag)) {
       return true;
     }
