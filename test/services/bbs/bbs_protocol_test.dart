@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meshcore_open/models/bbs_board.dart';
 import 'package:meshcore_open/services/bbs/bbs_protocol.dart';
 
 import 'meshcore_gui_compressed_replies.dart';
 import 'meshcore_gui_replies.dart';
+import 'meshcore_gui_x3_replies.dart';
 
 String joined(List<String> dms) => dms.join('\n');
 
@@ -341,6 +344,140 @@ void main() {
       ]) {
         expect(BbsProtocol.looksLikeSyncData(dm), isFalse, reason: dm);
       }
+    });
+  });
+
+  group('X3', () {
+    Map<int, String> payloads(List<String> parts, {Set<int> skip = const {}}) {
+      final result = <int, String>{};
+      for (final text in parts) {
+        final part = BbsProtocol.parseX3Part(text)!;
+        if (!skip.contains(part.index)) result[part.index] = part.payload;
+      }
+      return result;
+    }
+
+    final parts = x3Parts('Ab', x3Lines(x3Records));
+
+    test('commands: !xs without z, !xr with ranges', () {
+      expect(BbsProtocol.sessionCommand(0, 0, 0), '!xs 0 0 0');
+      expect(BbsProtocol.sessionCommand(13, 1, 9), '!xs 13 1 9');
+      expect(BbsProtocol.encodeIndexes([14, 3, 12, 7, 13]), '3,7,12-14');
+      expect(BbsProtocol.encodeIndexes([1, 2]), '1,2');
+      expect(BbsProtocol.decodeIndexes('3,7,12-14'), [3, 7, 12, 13, 14]);
+      expect(BbsProtocol.repairCommand('Ab', [2, 5, 6, 7]), '!xr Ab 2,5-7');
+      expect(BbsProtocol.repairCommand('Ab', const []), isNull);
+    });
+
+    test('a !xr list that does not fit one DM keeps the lowest indexes', () {
+      final missing = [for (var i = 1; i <= 400; i += 2) i];
+      final command = BbsProtocol.repairCommand('Ab', missing)!;
+      expect(utf8.encode(command).length, lessThanOrEqualTo(160));
+      final listed = BbsProtocol.decodeIndexes(command.split(' ').last);
+      expect(listed, missing.take(listed.length).toList());
+      expect(listed.length, lessThan(missing.length));
+    });
+
+    test('every data part fits one DM', () {
+      expect(parts, hasLength(8));
+      for (final part in parts) {
+        expect(utf8.encode(part).length, lessThanOrEqualTo(160), reason: part);
+      }
+    });
+
+    test('header, gone and part are parsed', () {
+      final header = BbsProtocol.parseX3Header(
+        x3Header('Ab', parts: 8, count: 12, topId: 13, upto: 9, more: true),
+      )!;
+      expect(header.tag, 'Ab');
+      expect(header.epoch, x3Epoch);
+      expect(header.parts, 8);
+      expect(header.count, 12);
+      expect(header.more, isTrue);
+      expect(header.deletionSeq, 1);
+      expect(header.topId, 13);
+      expect(header.upto, 9);
+      expect(BbsProtocol.parseX3Header('X3|Ab|gone'), isNull);
+      expect(BbsProtocol.parseX3Header('X1|1|2'), isNull);
+      expect(
+        () => BbsProtocol.parseX3Header('X3|Ab|1|2'),
+        throwsFormatException,
+      );
+      expect(BbsProtocol.parseX3Gone('X3|Ab|gone'), 'Ab');
+      expect(BbsProtocol.parseX3Gone('X3|Ab|1|8'), isNull);
+
+      final part = BbsProtocol.parseX3Part(parts.first)!;
+      expect(part.tag, 'Ab');
+      expect(part.index, 1);
+      expect(part.flag, 'P');
+      expect(part.payload, '$x3Retention\n-2\n');
+      expect(BbsProtocol.parseX3Part('Ab|3|Zxyz')!.flag, 'Z');
+      expect(BbsProtocol.parseX3Part('Ab|0|Px'), isNull);
+      expect(BbsProtocol.parseX3Part('Hallo daar'), isNull);
+      expect(BbsProtocol.looksLikeSyncData('X3|Ab|gone'), isTrue);
+    });
+
+    test('a whole session gives every record, newest first', () {
+      final content = BbsProtocol.assembleX3(payloads(parts), parts.length);
+      expect(content.records.map((r) => r.id), [
+        13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 1, //
+      ]);
+      expect(content.records.first.text, '${'x' * 135} woord');
+      expect(content.records[7].text, x3LongText);
+      expect(content.deletedIds, [2]);
+      expect(content.retention['A'], 0);
+      expect(content.retentionComplete, isTrue);
+      expect(content.run, 8);
+      expect(content.lowestInRun, 1);
+    });
+
+    test('a missing part leaves out only what it holds', () {
+      // Part 6 holds the middle of record 6.
+      final content = BbsProtocol.assembleX3(
+        payloads(parts, skip: {6}),
+        parts.length,
+      );
+      expect(content.records.map((r) => r.id), [
+        13, 12, 11, 10, 9, 8, 7, 5, 4, 3, 1, //
+      ]);
+      expect(content.run, 5);
+      // Record 6 starts in part 5 but is not whole: 7 is the lowest.
+      expect(content.lowestInRun, 7);
+      expect(content.retentionComplete, isTrue);
+    });
+
+    test('a record at the end of the run waits for the next part', () {
+      // Part 4 ends with record 7; without part 5 it may go on.
+      final content = BbsProtocol.assembleX3(
+        payloads(parts, skip: {5}),
+        parts.length,
+      );
+      expect(content.run, 4);
+      expect(content.records.map((r) => r.id), contains(8));
+      expect(content.records.map((r) => r.id), isNot(contains(7)));
+      expect(content.lowestInRun, 8);
+    });
+
+    test('without part 1 there is no run and no retention', () {
+      final content = BbsProtocol.assembleX3(
+        payloads(parts, skip: {1}),
+        parts.length,
+      );
+      expect(content.run, 0);
+      expect(content.lowestInRun, isNull);
+      expect(content.retentionComplete, isFalse);
+      expect(content.records.map((r) => r.id).first, 13);
+    });
+
+    test('a split record without its first part is left out', () {
+      final content = BbsProtocol.assembleX3(
+        payloads(parts, skip: {2}),
+        parts.length,
+      );
+      expect(content.records.map((r) => r.id), isNot(contains(13)));
+      expect(content.records.map((r) => r.id).first, 12);
+      expect(content.run, 1);
+      expect(content.retentionComplete, isFalse);
     });
   });
 }

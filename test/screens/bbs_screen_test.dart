@@ -308,8 +308,8 @@ void main() {
       replyTimeout: const Duration(seconds: 10),
       settle: false,
     );
-    // Categories are known: no !h; a compressed reply is asked for.
-    expect(radio.sent, ['!x 13 1 z']);
+    // Categories are known: no !h; an X3 session is asked for.
+    expect(radio.sent, ['!xs 13 1 0']);
     expect(find.text('Request sent…'), findsOneWidget);
     // Unconfirmed: two more attempts, then the sync gives up.
     for (var i = 0; i < 4; i++) {
@@ -319,7 +319,7 @@ void main() {
       );
     }
     await tester.pumpAndSettle();
-    expect(radio.sent, ['!x 13 1 z', '!x 13 1 z', '!x 13 1 z']);
+    expect(radio.sent, ['!xs 13 1 0', '!xs 13 1 0', '!xs 13 1 0']);
     expect(find.text('Request sent…'), findsNothing);
   });
 

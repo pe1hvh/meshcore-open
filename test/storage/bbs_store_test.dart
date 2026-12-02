@@ -371,4 +371,187 @@ void main() {
       await upgraded.close();
     });
   });
+
+  group('X3', () {
+    const record = BbsSyncRecord(
+      id: 13,
+      timestamp: 4102445880,
+      category: 'S',
+      region: '',
+      sender: 'PE1HVH',
+      text: 'Nieuwste eerst',
+    );
+
+    test('records are stored without moving the cursors', () async {
+      expect(
+        await store.storeRecords(
+          device,
+          bbs,
+          epoch: epoch,
+          records: const [record],
+          retention: const {'*': 90, 'A': 0},
+        ),
+        isTrue,
+      );
+      final board = (await store.board(device, bbs))!;
+      expect(board.epoch, epoch);
+      expect(board.lastId, 0);
+      expect(board.retention, {'*': 90, 'A': 0});
+      final message = (await store.messages(device, bbs)).single;
+      expect(message.category, 'STATUS');
+      expect(message.text, 'Nieuwste eerst');
+    });
+
+    test('an id already present is left as it is', () async {
+      await store.storeRecords(
+        device,
+        bbs,
+        epoch: epoch,
+        records: const [record],
+      );
+      await store.storeRecords(
+        device,
+        bbs,
+        epoch: epoch,
+        records: const [
+          BbsSyncRecord(
+            id: 13,
+            timestamp: 1,
+            category: 'U',
+            region: '',
+            sender: 'X',
+            text: 'Anders',
+          ),
+        ],
+        deletedIds: const [7],
+      );
+      expect((await store.messages(device, bbs)).single.text, 'Nieuwste eerst');
+    });
+
+    test('records of another epoch are not stored', () async {
+      await store.storeRecords(device, bbs, epoch: epoch, records: const []);
+      expect(
+        await store.storeRecords(
+          device,
+          bbs,
+          epoch: 'ander',
+          records: const [record],
+        ),
+        isFalse,
+      );
+      expect(await store.messages(device, bbs), isEmpty);
+    });
+
+    test('cursors and the window are stored together', () async {
+      await store.saveSyncCursors(
+        device,
+        bbs,
+        lastId: 4,
+        deletionSeq: 1,
+        upto: 8,
+        windowTop: 13,
+      );
+      var board = (await store.board(device, bbs))!;
+      expect(
+        [board.lastId, board.deletionSeq, board.upto, board.windowTop],
+        [4, 1, 8, 13],
+      );
+      expect(board.lastSync, isNull);
+      await store.saveSyncCursors(
+        device,
+        bbs,
+        lastId: 13,
+        deletionSeq: 1,
+        upto: 0,
+        windowTop: 0,
+        syncedAt: 5,
+      );
+      board = (await store.board(device, bbs))!;
+      expect([board.lastId, board.upto, board.windowTop], [13, 0, 0]);
+      expect(board.lastSync, 5);
+    });
+
+    test('a new epoch empties the board and its window', () async {
+      await store.storeRecords(
+        device,
+        bbs,
+        epoch: epoch,
+        records: const [record],
+      );
+      await store.saveSyncCursors(
+        device,
+        bbs,
+        lastId: 4,
+        deletionSeq: 1,
+        upto: 8,
+        windowTop: 13,
+        syncedAt: 1,
+      );
+      await store.resetEpoch(device, bbs, 'nieuw');
+      final board = (await store.board(device, bbs))!;
+      expect(board.epoch, 'nieuw');
+      expect(
+        [board.lastId, board.deletionSeq, board.upto, board.windowTop],
+        [0, 0, 0, 0],
+      );
+      expect(board.lastSync, isNull);
+      expect(board.categories, isNotEmpty);
+      expect(await store.messages(device, bbs), isEmpty);
+    });
+
+    test('!x past the top of an open window closes it', () async {
+      await store.storeRecords(device, bbs, epoch: epoch, records: const []);
+      await store.saveSyncCursors(
+        device,
+        bbs,
+        lastId: 0,
+        deletionSeq: 0,
+        upto: 8,
+        windowTop: 11,
+      );
+      await store.applySync(device, bbs, sync(guiSync00), syncedAt: 1);
+      final board = (await store.board(device, bbs))!;
+      expect(board.lastId, 11);
+      expect(board.upto, 0);
+      expect(board.windowTop, 0);
+    });
+
+    test('a version 3 database gets the window columns', () async {
+      final path = '${Directory.systemTemp.createTempSync().path}/bbs_v3.db';
+      final v3 = await databaseFactoryFfiNoIsolate.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 3,
+          onCreate: (db, _) => db.execute(
+            'CREATE TABLE bbs_boards ('
+            'device_key TEXT NOT NULL, bbs_key TEXT NOT NULL, '
+            "epoch TEXT NOT NULL DEFAULT '', "
+            "categories TEXT NOT NULL DEFAULT '[]', "
+            "retention TEXT NOT NULL DEFAULT '{}', "
+            'last_id INTEGER NOT NULL DEFAULT 0, '
+            'del_seq INTEGER NOT NULL DEFAULT 0, '
+            'last_sync INTEGER, '
+            "delivery TEXT NOT NULL DEFAULT '', "
+            'PRIMARY KEY (device_key, bbs_key))',
+          ),
+        ),
+      );
+      await v3.insert('bbs_boards', {
+        'device_key': device,
+        'bbs_key': bbs,
+        'last_id': 13,
+        'del_seq': 1,
+      });
+      await v3.close();
+      final upgraded = await SqliteBbsStore.open(
+        path,
+        factory: databaseFactoryFfiNoIsolate,
+      );
+      final board = (await upgraded.board(device, bbs))!;
+      // A copy filled with !x goes on with X3 from its cursors.
+      expect([board.lastId, board.deletionSeq], [13, 1]);
+      expect([board.upto, board.windowTop], [0, 0]);
+      await upgraded.close();
+    });
+  });
 }

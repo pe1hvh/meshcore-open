@@ -3905,5 +3905,7 @@
   "bbs_progressSent": "Verzoek verstuurd…",
   "bbs_progressWaiting": "Wacht op BBS…",
   "bbs_progressReceiving": "{received} van {total} berichten ontvangen",
-  "bbs_progressResuming": "Verbinding slecht, verder vanaf {received} berichten…"
+  "bbs_progressResuming": "Verbinding slecht, verder vanaf {received} berichten…",
+  "bbs_progressParts": "{received} van {total} delen ontvangen",
+  "bbs_progressPartsRepair": "{received} van {total} delen ontvangen, herstelronde {round}"
 }

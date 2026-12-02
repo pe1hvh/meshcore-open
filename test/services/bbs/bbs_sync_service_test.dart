@@ -22,6 +22,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'meshcore_gui_compressed_replies.dart';
 import 'meshcore_gui_replies.dart';
+import 'meshcore_gui_x3_replies.dart';
 
 final _bbsKeyHex = ReviewScript.contacts.first.publicKeyHex;
 
@@ -47,6 +48,11 @@ class _BbsRadio extends ReviewRadio {
 
   /// DMs sent twice, as the BBS does after a lost ACK.
   final Set<String> resend = {};
+
+  /// `X3` data parts per command, sent as `TXT_TYPE_CLI_DATA` DMs after
+  /// [partDelay] (the BBS starts them after the ACK of the header).
+  final Map<String, List<String>> cliReplies = {};
+  Duration partDelay = const Duration(milliseconds: 30);
   var _timestamp = 1800000000;
 
   @override
@@ -64,6 +70,14 @@ class _BbsRadio extends ReviewRadio {
     }
     final command = utf8.decode(frame.sublist(13, end));
     received.add(command);
+    final parts = cliReplies[command];
+    if (parts != null) {
+      Timer(partDelay, () {
+        for (final part in parts) {
+          emitForTest(_cliDm(part, _timestamp++));
+        }
+      });
+    }
     final dms = replies[command];
     if (dms == null) return;
     scheduleMicrotask(() {
@@ -82,6 +96,19 @@ class _BbsRadio extends ReviewRadio {
       }
     });
   }
+}
+
+/// A `TXT_TYPE_CLI_DATA` DM of the BBS node, as the companion hands it over.
+Uint8List _cliDm(String text, int timestamp) {
+  final frame = ReviewFrames.contactMessage(
+    senderPublicKey: hexToPubKey(_bbsKeyHex),
+    text: text,
+    timestampSecs: timestamp,
+    pathLen: 1,
+  );
+  // Byte 11 is the txt type (after code, SNR, 2 reserved, 6 prefix, path).
+  frame[11] = txtTypeCliData;
+  return frame;
 }
 
 Future<void> _waitFor(bool Function() condition) async {
@@ -136,6 +163,8 @@ void main() {
     radio.received.clear();
     radio.attempts.clear();
     radio.resend.clear();
+    radio.cliReplies.clear();
+    radio.partDelay = const Duration(milliseconds: 30);
     radio.dropAcks = false;
     store = await SqliteBbsStore.open(
       inMemoryDatabasePath,
@@ -143,7 +172,8 @@ void main() {
     );
     service = BbsSyncService(connector, store)
       ..replyTimeout = const Duration(milliseconds: 300)
-      ..compress = false;
+      ..compress = false
+      ..x3 = false;
   });
 
   tearDown(() async {
@@ -696,6 +726,309 @@ void main() {
       expect(chatTexts(), chatBefore);
       await emit(['Gewoon bericht van de operator'], 1800004100);
       expect(chatTexts(), contains('Gewoon bericht van de operator'));
+    });
+  });
+
+  group('X3', () {
+    final parts = x3Parts('Ab', x3Lines(x3Records));
+    final header = x3Header('Ab', parts: parts.length, count: 12, topId: 13);
+    const allIds = {13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 1};
+
+    setUp(() {
+      service
+        ..x3 = true
+        ..x3Wait = const Duration(milliseconds: 400)
+        ..x3Silence = const Duration(milliseconds: 150);
+      radio.replies['!h x'] = guiHelp;
+    });
+
+    Future<BbsBoard> board() async => (await store.board(device, _bbsKeyHex))!;
+    Future<Set<int>> ids() async =>
+        (await store.messages(device, _bbsKeyHex)).map((m) => m.id).toSet();
+    List<String> repairs() =>
+        radio.received.where((c) => c.startsWith('!xr')).toList();
+    List<String> without(Set<int> indexes) => [
+      for (var i = 1; i <= parts.length; i++)
+        if (!indexes.contains(i)) parts[i - 1],
+    ];
+
+    test('a whole session stores every record, none in the chat', () async {
+      final chatBefore = chatTexts();
+      radio.replies['!xs 0 0 0'] = [header];
+      radio.cliReplies['!xs 0 0 0'] = parts;
+      // The BBS may send the header again (same tag): ignored.
+      radio.resend.add(header);
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(radio.received, ['!h x', '!xs 0 0 0']);
+      expect(await ids(), allIds);
+      final b = await board();
+      expect(b.epoch, x3Epoch);
+      expect(b.lastId, 13);
+      expect(b.deletionSeq, 1);
+      expect(b.upto, 0);
+      expect(b.windowTop, 0);
+      expect(b.lastSync, isNotNull);
+      expect(b.retention['A'], 0);
+      final messages = await store.messages(device, _bbsKeyHex);
+      expect(messages.firstWhere((m) => m.id == 6).text, x3LongText);
+      expect(messages.firstWhere((m) => m.id == 13).category, 'STATUS');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(chatTexts(), chatBefore);
+    });
+
+    test(
+      'missing parts are asked for with !xr and only those resent',
+      () async {
+        var rounds = 0;
+        void watch() {
+          final round = service.progress(_bbsKeyHex)?.round ?? 0;
+          if (round > rounds) rounds = round;
+        }
+
+        service.addListener(watch);
+        radio.replies['!xs 0 0 0'] = [header];
+        radio.cliReplies['!xs 0 0 0'] = without({3, 6});
+        radio.cliReplies['!xr Ab 3,6'] = [parts[2], parts[5]];
+
+        expect(await service.sync(bbs), BbsSyncResult.done);
+        service.removeListener(watch);
+        expect(repairs(), ['!xr Ab 3,6']);
+        expect(rounds, 1);
+        expect(await ids(), allIds);
+        expect((await board()).lastId, 13);
+      },
+    );
+
+    test('parts of another session or with another flag are ignored', () async {
+      final chatBefore = chatTexts();
+      radio.replies['!xs 0 0 0'] = [header];
+      radio.cliReplies['!xs 0 0 0'] = [
+        'Zz|1|P99|4102449999|S||PE1HVH|Van een andere sessie\n',
+        'Ab|1|Zq83Kx0',
+        ...parts,
+      ];
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(await ids(), allIds);
+      expect(repairs(), isEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(chatTexts(), chatBefore);
+    });
+
+    test('the first part may take a × w after the header', () async {
+      service.x3Silence = const Duration(milliseconds: 100);
+      radio.partDelay = const Duration(milliseconds: 300);
+      radio.replies['!xs 0 0 0'] = [header];
+      radio.cliReplies['!xs 0 0 0'] = parts;
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(repairs(), isEmpty);
+    });
+
+    test('an incomplete session keeps what arrived; the next sync fills '
+        'only the gap', () async {
+      radio.replies['!xs 0 0 0'] = [header];
+      radio.cliReplies['!xs 0 0 0'] = parts.take(4).toList();
+
+      expect(await service.sync(bbs), BbsSyncResult.incomplete);
+      // Not counted (parts arrived), then the counted rounds.
+      expect(
+        repairs(),
+        List.filled(1 + BbsSyncService.syncMaxRepairRounds, '!xr Ab 5-8'),
+      );
+      // Newest first: 13..8 are stored; 7 ends part 4 and may go on.
+      expect(await ids(), {13, 12, 11, 10, 9, 8});
+      var b = await board();
+      expect(b.lastId, 0);
+      expect(b.upto, 8);
+      expect(b.windowTop, 13);
+      expect(b.deletionSeq, 1);
+      expect(b.lastSync, isNull);
+
+      radio.received.clear();
+      final rest = x3Records.skip(6).toList();
+      final gapParts = x3Parts('Cd', x3Lines(rest, deletions: false));
+      radio.replies['!xs 0 1 8'] = [
+        x3Header(
+          'Cd',
+          parts: gapParts.length,
+          count: rest.length,
+          topId: 7,
+          sinceDeletion: 1,
+          upto: 8,
+        ),
+      ];
+      radio.cliReplies['!xs 0 1 8'] = gapParts;
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(radio.received, ['!xs 0 1 8']);
+      expect(await ids(), allIds);
+      b = await board();
+      expect(b.lastId, 13);
+      expect(b.upto, 0);
+      expect(b.windowTop, 0);
+    });
+
+    test('a repair round counts only without a new part', () async {
+      radio.replies['!xs 0 0 0'] = [header];
+      radio.cliReplies['!xs 0 0 0'] = without({5, 6, 7});
+      radio.cliReplies['!xr Ab 5-7'] = [parts[4]];
+
+      expect(await service.sync(bbs), BbsSyncResult.incomplete);
+      expect(repairs(), [
+        '!xr Ab 5-7',
+        for (var i = 0; i <= BbsSyncService.syncMaxRepairRounds; i++)
+          '!xr Ab 6,7',
+      ]);
+    });
+
+    test('gone starts a new session from the cursors', () async {
+      radio.replies['!xs 0 0 0'] = [header];
+      radio.cliReplies['!xs 0 0 0'] = without({8});
+      radio.replies['!xr Ab 8'] = ['X3|Ab|gone'];
+      // Record 4 ends part 7 and may go on in part 8: the gap is below 5.
+      final rest = x3Records.skip(9).toList();
+      final gapParts = x3Parts('Cd', x3Lines(rest, deletions: false));
+      radio.replies['!xs 0 1 5'] = [
+        x3Header(
+          'Cd',
+          parts: gapParts.length,
+          count: rest.length,
+          topId: 4,
+          sinceDeletion: 1,
+          upto: 5,
+        ),
+      ];
+      radio.cliReplies['!xs 0 1 5'] = gapParts;
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(radio.received, ['!h x', '!xs 0 0 0', '!xr Ab 8', '!xs 0 1 5']);
+      expect(await ids(), allIds);
+      expect((await board()).lastId, 13);
+    });
+
+    test('more = 1 asks below the lowest id of the session', () async {
+      final first = x3Records.take(7).toList();
+      final firstParts = x3Parts('Ab', x3Lines(first));
+      radio.replies['!xs 0 0 0'] = [
+        x3Header(
+          'Ab',
+          parts: firstParts.length,
+          count: 7,
+          more: true,
+          topId: 13,
+        ),
+      ];
+      radio.cliReplies['!xs 0 0 0'] = firstParts;
+      final rest = x3Records.skip(7).toList();
+      final restParts = x3Parts('Cd', x3Lines(rest, deletions: false));
+      radio.replies['!xs 0 1 7'] = [
+        x3Header(
+          'Cd',
+          parts: restParts.length,
+          count: rest.length,
+          topId: 6,
+          sinceDeletion: 1,
+          upto: 7,
+        ),
+      ];
+      radio.cliReplies['!xs 0 1 7'] = restParts;
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(radio.received, ['!h x', '!xs 0 0 0', '!xs 0 1 7']);
+      expect(await ids(), allIds);
+      final b = await board();
+      expect(b.lastId, 13);
+      expect(b.upto, 0);
+    });
+
+    test('a new epoch discards the copy and starts from !xs 0 0 0', () async {
+      await store.storeRecords(
+        device,
+        _bbsKeyHex,
+        epoch: 'oud',
+        records: [
+          const BbsSyncRecord(
+            id: 50,
+            timestamp: 4102440000,
+            category: 'S',
+            region: '',
+            sender: 'PE1HVH',
+            text: 'Uit het oude epoch',
+          ),
+        ],
+      );
+      await store.saveSyncCursors(
+        device,
+        _bbsKeyHex,
+        lastId: 50,
+        deletionSeq: 0,
+        upto: 0,
+        windowTop: 0,
+      );
+      radio.replies['!xs 50 0 0'] = [
+        x3Header('Ab', parts: 0, count: 0, topId: 0, sinceId: 50),
+      ];
+      radio.replies['!xs 0 0 0'] = [
+        x3Header('Cd', parts: parts.length, count: 12, topId: 13),
+      ];
+      radio.cliReplies['!xs 0 0 0'] = x3Parts('Cd', x3Lines(x3Records));
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(radio.received, ['!h x', '!xs 50 0 0', '!xs 0 0 0']);
+      expect(await ids(), allIds);
+      expect((await board()).epoch, x3Epoch);
+    });
+
+    test('an id already present is left as it is', () async {
+      await store.storeRecords(
+        device,
+        _bbsKeyHex,
+        epoch: x3Epoch,
+        records: [
+          const BbsSyncRecord(
+            id: 13,
+            timestamp: 4102445880,
+            category: 'S',
+            region: '',
+            sender: 'PE1HVH',
+            text: 'Al aanwezig',
+          ),
+        ],
+      );
+      radio.replies['!xs 0 0 0'] = [header];
+      radio.cliReplies['!xs 0 0 0'] = parts;
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      final messages = await store.messages(device, _bbsKeyHex);
+      expect(messages.where((m) => m.id == 13).single.text, 'Al aanwezig');
+      expect(await ids(), allIds);
+    });
+
+    test('an unknown category holds records back until !h x', () async {
+      radio.replies['!h x'] = ['BBS\n!p ...\nA=ADDRESSES'];
+      radio.replies['!xs 0 0 0'] = [header];
+      radio.cliReplies['!xs 0 0 0'] = parts;
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(radio.received, ['!h x', '!xs 0 0 0', '!h x']);
+      expect(await ids(), allIds);
+    });
+
+    test('a BBS without X3 is synced with !x until restart', () async {
+      radio.replies
+        ..['!x 0 0'] = guiSync00
+        ..['!x 11 1'] = guiSync111;
+
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(radio.received, ['!h x', '!xs 0 0 0', '!x 0 0', '!x 11 1']);
+      expect((await board()).lastId, 13);
+
+      radio.received.clear();
+      radio.replies['!x 13 1'] = guiSync131;
+      expect(await service.sync(bbs), BbsSyncResult.done);
+      expect(radio.received, ['!x 13 1']);
     });
   });
 

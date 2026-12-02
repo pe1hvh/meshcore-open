@@ -7852,6 +7852,16 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String bbs_progressParts(int received, int total) {
+    return '$received of $total parts received';
+  }
+
+  @override
+  String bbs_progressPartsRepair(int received, int total, int round) {
+    return '$received of $total parts received, repair round $round';
+  }
+
+  @override
   String get modelDownload_notDownloaded => 'Nestaženo';
 
   @override

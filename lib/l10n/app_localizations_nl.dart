@@ -7835,6 +7835,16 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String bbs_progressParts(int received, int total) {
+    return '$received van $total delen ontvangen';
+  }
+
+  @override
+  String bbs_progressPartsRepair(int received, int total, int round) {
+    return '$received van $total delen ontvangen, herstelronde $round';
+  }
+
+  @override
   String get modelDownload_notDownloaded => 'Niet gedownload';
 
   @override

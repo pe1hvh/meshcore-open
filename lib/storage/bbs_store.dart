@@ -41,6 +41,37 @@ abstract class BbsStore {
     required int syncedAt,
   });
 
+  /// Stores the records of an `X3` session part: an id already present is
+  /// left as it is, [deletedIds] are removed, and [retention] (when given)
+  /// replaces the stored retention. The cursors do not move. Sets the epoch
+  /// of a board that has none; returns `false` (and stores nothing) when
+  /// the board has another epoch.
+  Future<bool> storeRecords(
+    String deviceKey,
+    String bbsKey, {
+    required String epoch,
+    required List<BbsSyncRecord> records,
+    List<int> deletedIds = const [],
+    Map<String, int>? retention,
+  });
+
+  /// Stores the cursors after an `X3` session: `since_id` ([lastId]),
+  /// `since_del` ([deletionSeq]), [upto] and [windowTop]; [syncedAt] is
+  /// stored as the time of the last completed sync when given.
+  Future<void> saveSyncCursors(
+    String deviceKey,
+    String bbsKey, {
+    required int lastId,
+    required int deletionSeq,
+    required int upto,
+    required int windowTop,
+    int? syncedAt,
+  });
+
+  /// Discards the local copy because the BBS reports another [epoch]; the
+  /// next sync starts from `!xs 0 0 0`.
+  Future<void> resetEpoch(String deviceKey, String bbsKey, String epoch);
+
   /// Stores the route this radio used for its own `!p` that the BBS
   /// confirmed as message [id]. Kept apart from the messages, which only
   /// arrive with the next sync; removed with the message or the epoch.
