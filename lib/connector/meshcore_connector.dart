@@ -12,12 +12,14 @@ import 'package:flutter_blue_plus_platform_interface/flutter_blue_plus_platform_
 import '../utils/advert_signature.dart';
 import '../models/channel.dart';
 import '../models/channel_message.dart';
+import '../models/chat_compression_mode.dart';
 import '../models/bookmarked_message.dart';
 import '../models/companion_radio_stats.dart';
 import '../models/contact.dart';
 import '../models/message_filter.dart';
 import '../models/message.dart';
 import '../models/path_selection.dart';
+import '../models/send_attempt_plan.dart';
 import '../models/translation_support.dart';
 import '../helpers/reaction_helper.dart';
 import '../helpers/channel_resend_coverage.dart';
@@ -61,6 +63,7 @@ import '../storage/channel_settings_store.dart';
 import '../storage/channel_region_store.dart';
 import '../storage/channel_storage_migration.dart';
 import '../storage/channel_store.dart';
+import '../storage/contact_added_at_store.dart';
 import '../storage/contact_discovery_store.dart';
 import '../storage/contact_settings_store.dart';
 import '../storage/contact_store.dart';
@@ -525,6 +528,8 @@ class MeshCoreConnector extends ChangeNotifier {
   final ChannelRegionStore _channelRegionStore = ChannelRegionStore();
   final ContactSettingsStore _contactSettingsStore = ContactSettingsStore();
   final ContactStore _contactStore = ContactStore();
+  final ContactAddedAtStore _contactAddedAtStore = ContactAddedAtStore();
+  final Map<String, DateTime> _contactAddedAt = {};
   final ContactDiscoveryStore _discoveryContactStore = ContactDiscoveryStore();
   final ChannelStore _channelStore = ChannelStore();
   final UnreadStore _unreadStore = UnreadStore();
@@ -648,6 +653,11 @@ class MeshCoreConnector extends ChangeNotifier {
     return radio.bleDisplayName;
   }
 
+  /// Phone time a contact was first added from a card; the list orders by it
+  /// while the radio has no advert time for the contact.
+  DateTime? contactAddedAt(String contactPubKeyHex) =>
+      _contactAddedAt[contactPubKeyHex];
+
   Contact? getContactByPubKeyHex(String contactPubKeyHex) {
     return _contacts.cast<Contact?>().firstWhere(
       (c) => c?.publicKeyHex == contactPubKeyHex,
@@ -716,7 +726,8 @@ class MeshCoreConnector extends ChangeNotifier {
   /// channel sync, or null for an empty or unknown slot.
   String? channelIdForSlot(int slot) => _slotChannelIds[slot];
 
-  @visibleForTesting
+  /// True once slot numbers can be trusted for this session (the channel
+  /// slot map was read or restored).
   bool get channelMapConfirmed => _channelMapConfirmed;
   Stream<Uint8List> get receivedFrames => _receivedFramesController.stream;
   Uint8List? get selfPublicKey => _selfPublicKey;
@@ -1816,10 +1827,6 @@ class MeshCoreConnector extends ChangeNotifier {
     await _channelRegionStore.saveDefaultRegion(region);
   }
 
-  void ensureContactSmazSettingLoaded(String contactKeyHex) {
-    _ensureContactSmazSettingLoaded(contactKeyHex);
-  }
-
   bool isChannelCyr2LatEnabled(int channelIndex) {
     _ensureChannelCyr2LatSettingLoaded(channelIndex);
     return _channelCyr2LatEnabled[channelIndex] ?? false;
@@ -1828,10 +1835,6 @@ class MeshCoreConnector extends ChangeNotifier {
   bool isContactCyr2LatEnabled(String contactKeyHex) {
     _ensureContactCyr2LatSettingLoaded(contactKeyHex);
     return _contactCyr2LatEnabled[contactKeyHex] ?? false;
-  }
-
-  void ensureContactCyr2LatSettingLoaded(String contactKeyHex) {
-    _ensureContactCyr2LatSettingLoaded(contactKeyHex);
   }
 
   Future<void> loadUnreadState() async {
@@ -2102,30 +2105,97 @@ class MeshCoreConnector extends ChangeNotifier {
     ];
   }
 
-  Future<void> setChannelSmazEnabled(int channelIndex, bool enabled) async {
-    final slots = _slotsSharingChannel(channelIndex);
-    for (final slot in slots) {
-      _channelSmazEnabled[slot] = enabled;
+  ChatCompressionMode channelCompressionMode(int channelIndex) {
+    if (isChannelSmazEnabled(channelIndex)) return ChatCompressionMode.smaz;
+    if (isChannelCyr2LatEnabled(channelIndex)) {
+      return ChatCompressionMode.cyr2lat;
     }
-    final channelId = _channelIdForSlot(channelIndex);
-    if (enabled) {
-      for (final slot in slots) {
-        _channelCyr2LatEnabled[slot] = false;
-      }
-      if (channelId != null) {
-        await _channelSettingsStore.saveCyr2LatEnabled(channelId, false);
-      }
-    }
-    if (channelId != null) {
-      await _channelSettingsStore.saveSmazEnabled(channelId, enabled);
-    }
-    notifyListeners();
+    return ChatCompressionMode.off;
   }
 
-  Future<void> setContactSmazEnabled(String contactKeyHex, bool enabled) async {
-    _contactSmazEnabled[contactKeyHex] = enabled;
-    await _contactSettingsStore.saveSmazEnabled(contactKeyHex, enabled);
-    notifyListeners();
+  ChatCompressionMode contactCompressionMode(String contactKeyHex) {
+    _ensureContactSmazSettingLoaded(contactKeyHex);
+    if (isContactSmazEnabled(contactKeyHex)) return ChatCompressionMode.smaz;
+    if (isContactCyr2LatEnabled(contactKeyHex)) {
+      return ChatCompressionMode.cyr2lat;
+    }
+    return ChatCompressionMode.off;
+  }
+
+  /// Serializes compression writes so overlapping choices can't interleave
+  /// their flag writes and leave SMAZ and Cyr2Lat both on.
+  Future<void> _compressionWrites = Future<void>.value();
+
+  Future<void> _queueCompressionWrite(Future<void> Function() write) {
+    final next = _compressionWrites.then((_) => write());
+    _compressionWrites = next.catchError((_) {});
+    return next;
+  }
+
+  /// Saves [mode] for the channel in [channelIndex] and every slot holding
+  /// the same channel. Flags are switched off before the new one is switched
+  /// on, and memory follows each completed write, so a failure never leaves
+  /// both on. Throws [StateError] when the slot has no storage ID.
+  Future<void> setChannelCompressionMode(
+    int channelIndex,
+    ChatCompressionMode mode,
+  ) {
+    return _queueCompressionWrite(() async {
+      final channelId = _channelIdForSlot(channelIndex);
+      if (channelId == null) {
+        throw StateError('Channel slot $channelIndex has no storage ID');
+      }
+      final slots = _slotsSharingChannel(channelIndex);
+      Future<void> writeSmaz(bool on) async {
+        await _channelSettingsStore.saveSmazEnabled(channelId, on);
+        for (final slot in slots) {
+          _channelSmazEnabled[slot] = on;
+        }
+      }
+
+      Future<void> writeCyr2Lat(bool on) async {
+        await _channelSettingsStore.saveCyr2LatEnabled(channelId, on);
+        for (final slot in slots) {
+          _channelCyr2LatEnabled[slot] = on;
+        }
+      }
+
+      try {
+        if (mode != ChatCompressionMode.smaz) await writeSmaz(false);
+        if (mode != ChatCompressionMode.cyr2lat) await writeCyr2Lat(false);
+        if (mode == ChatCompressionMode.smaz) await writeSmaz(true);
+        if (mode == ChatCompressionMode.cyr2lat) await writeCyr2Lat(true);
+      } finally {
+        notifyListeners();
+      }
+    });
+  }
+
+  /// Contact counterpart of [setChannelCompressionMode].
+  Future<void> setContactCompressionMode(
+    String contactKeyHex,
+    ChatCompressionMode mode,
+  ) {
+    return _queueCompressionWrite(() async {
+      Future<void> writeSmaz(bool on) async {
+        await _contactSettingsStore.saveSmazEnabled(contactKeyHex, on);
+        _contactSmazEnabled[contactKeyHex] = on;
+      }
+
+      Future<void> writeCyr2Lat(bool on) async {
+        await _contactSettingsStore.saveCyr2LatEnabled(contactKeyHex, on);
+        _contactCyr2LatEnabled[contactKeyHex] = on;
+      }
+
+      try {
+        if (mode != ChatCompressionMode.smaz) await writeSmaz(false);
+        if (mode != ChatCompressionMode.cyr2lat) await writeCyr2Lat(false);
+        if (mode == ChatCompressionMode.smaz) await writeSmaz(true);
+        if (mode == ChatCompressionMode.cyr2lat) await writeCyr2Lat(true);
+      } finally {
+        notifyListeners();
+      }
+    });
   }
 
   Future<void> setChannelUrlImagesEnabled(
@@ -2148,35 +2218,6 @@ class MeshCoreConnector extends ChangeNotifier {
   ) async {
     _contactUrlImagesEnabled[contactKeyHex] = enabled;
     await _contactSettingsStore.saveUrlImagesEnabled(contactKeyHex, enabled);
-    notifyListeners();
-  }
-
-  Future<void> setChannelCyr2LatEnabled(int channelIndex, bool enabled) async {
-    final slots = _slotsSharingChannel(channelIndex);
-    for (final slot in slots) {
-      _channelCyr2LatEnabled[slot] = enabled;
-    }
-    final channelId = _channelIdForSlot(channelIndex);
-    if (enabled) {
-      for (final slot in slots) {
-        _channelSmazEnabled[slot] = false;
-      }
-      if (channelId != null) {
-        await _channelSettingsStore.saveSmazEnabled(channelId, false);
-      }
-    }
-    if (channelId != null) {
-      await _channelSettingsStore.saveCyr2LatEnabled(channelId, enabled);
-    }
-    notifyListeners();
-  }
-
-  Future<void> setContactCyr2LatEnabled(
-    String contactKeyHex,
-    bool enabled,
-  ) async {
-    _contactCyr2LatEnabled[contactKeyHex] = enabled;
-    await _contactSettingsStore.saveCyr2LatEnabled(contactKeyHex, enabled);
     notifyListeners();
   }
 
@@ -2405,11 +2446,11 @@ class MeshCoreConnector extends ChangeNotifier {
         debugLogService: _appDebugLogService,
         recordPathResult: _recordPathResult,
         selectRetryPath:
-            (contactKey, attemptIndex, maxRetries, recentSelections) =>
+            (contactKey, attemptIndex, directRetries, recentSelections) =>
                 _selectAutoPathForAttempt(
                   contactKey,
                   attemptIndex: attemptIndex,
-                  maxRetries: maxRetries,
+                  directRetries: directRetries,
                   recentSelections: recentSelections,
                 ),
         onDeliveryObserved: (contactKey, pathLength, messageBytes, tripTimeMs) {
@@ -2422,8 +2463,6 @@ class MeshCoreConnector extends ChangeNotifier {
         },
       ),
     );
-    final maxRetries = _appSettingsService?.settings.maxMessageRetries ?? 5;
-    _retryService?.setMaxRetries(maxRetries);
   }
 
   Future<void> loadContactCache() async {
@@ -2435,6 +2474,9 @@ class MeshCoreConnector extends ChangeNotifier {
     _contacts
       ..clear()
       ..addAll(cached);
+    _contactAddedAt
+      ..clear()
+      ..addAll(_contactAddedAtStore.load());
     for (final contact in cached) {
       _ensureContactSmazSettingLoaded(contact.publicKeyHex);
       _ensureContactCyr2LatSettingLoaded(contact.publicKeyHex);
@@ -2866,9 +2908,21 @@ class MeshCoreConnector extends ChangeNotifier {
   PathSelection? _selectAutoPathForAttempt(
     String contactPubKeyHex, {
     required int attemptIndex,
-    required int maxRetries,
+    required int directRetries,
     List<PathSelection> recentSelections = const [],
   }) {
+    // Flood attempts do not need a saved route. History loads asynchronously
+    // and is empty on the first read after startup, so checking it first
+    // would keep the contact's direct path and spend a flood-only budget
+    // without flooding.
+    if (directRetries <= 0 || attemptIndex >= directRetries) {
+      return _recordAutoPath(
+        contactPubKeyHex,
+        const PathSelection(pathBytes: [], hopCount: -1, useFlood: true),
+        attemptIndex: attemptIndex,
+      );
+    }
+
     final hasKnownPaths =
         _pathHistoryService?.getRecentPaths(contactPubKeyHex).isNotEmpty ??
         false;
@@ -2881,22 +2935,38 @@ class MeshCoreConnector extends ChangeNotifier {
     final selection = _pathHistoryService?.selectPathForAttempt(
       contactPubKeyHex,
       attemptIndex: attemptIndex,
-      maxRetries: maxRetries,
+      directRetries: directRetries,
       recentSelections: recentSelections,
       context: routeContext,
     );
-    if (selection != null) {
-      _pathHistoryService?.recordPathAttempt(contactPubKeyHex, selection);
-      // Logged so route choices and their outcomes can be compared from the
-      // app debug log on a live mesh.
-      _appDebugLogService?.info(
-        'Route pick for ${contact?.name ?? contactPubKeyHex.substring(0, 8)}: '
-        'attempt ${attemptIndex + 1}/$maxRetries → ${_describeRoute(selection)} '
-        '(heard nearby: ${routeContext.hasNeighbourInfo}, '
-        'contact heard direct: ${routeContext.contactHeardDirectly})',
-        tag: 'Routing',
-      );
-    }
+    if (selection == null) return null;
+    return _recordAutoPath(
+      contactPubKeyHex,
+      selection,
+      attemptIndex: attemptIndex,
+      routeContext: routeContext,
+    );
+  }
+
+  PathSelection _recordAutoPath(
+    String contactPubKeyHex,
+    PathSelection selection, {
+    required int attemptIndex,
+    RouteContext? routeContext,
+  }) {
+    _pathHistoryService?.recordPathAttempt(contactPubKeyHex, selection);
+    final contact = getContactByPubKeyHex(contactPubKeyHex);
+    final context = routeContext ?? routeContextFor(contact);
+    // Logged so route choices and their outcomes can be compared from the
+    // app debug log on a live mesh.
+    _appDebugLogService?.info(
+      'Route pick for ${contact?.name ?? contactPubKeyHex.substring(0, 8)}: '
+      'attempt ${attemptIndex + 1} '
+      '→ ${_describeRoute(selection)} '
+      '(heard nearby: ${context.hasNeighbourInfo}, '
+      'contact heard direct: ${context.contactHeardDirectly})',
+      tag: 'Routing',
+    );
     return selection;
   }
 
@@ -5122,6 +5192,13 @@ class MeshCoreConnector extends ChangeNotifier {
       pathHashByteWidth: pathHashByteWidth,
     );
     await sendFrame(frame, waitForGenericAck: true);
+    if (publicKey != null) {
+      final keyHex = pubKeyToHex(publicKey);
+      if (!_contactAddedAt.containsKey(keyHex)) {
+        _contactAddedAt[keyHex] = DateTime.now();
+        await _contactAddedAtStore.save(_contactAddedAt);
+      }
+    }
     await refreshContacts();
   }
 
@@ -5147,9 +5224,8 @@ class MeshCoreConnector extends ChangeNotifier {
   }) async {
     if (!isConnected || text.isEmpty) return;
 
-    final outboundBytes = utf8.encode(
-      prepareContactOutboundText(contact, text),
-    );
+    final prepared = prepareContactOutbound(contact, text);
+    final outboundBytes = utf8.encode(prepared.text);
     if (outboundBytes.length > maxTextPayloadBytes) {
       debugPrint(
         'sendMessage: dropping overlong message '
@@ -5198,6 +5274,7 @@ class MeshCoreConnector extends ChangeNotifier {
         originalText: originalText,
         translatedLanguageCode: translatedLanguageCode,
         translationModelId: translationModelId,
+        isSmazCompressed: prepared.isSmazCompressed,
       );
     } else {
       // Fallback to old behavior if retry service not initialized
@@ -5210,11 +5287,11 @@ class MeshCoreConnector extends ChangeNotifier {
         originalText: originalText,
         translatedLanguageCode: translatedLanguageCode,
         translationModelId: translationModelId,
+        isSmazCompressed: prepared.isSmazCompressed,
       );
       _addMessage(contact.publicKeyHex, message); // recipient as "sender"
       notifyListeners();
-      final outboundText = prepareContactOutboundText(contact, text);
-      await sendFrame(buildSendTextMsgFrame(contact.publicKey, outboundText));
+      await sendFrame(buildSendTextMsgFrame(contact.publicKey, prepared.text));
     }
   }
 
@@ -5464,14 +5541,21 @@ class MeshCoreConnector extends ChangeNotifier {
 
   Future<PathSelection> preparePathForContactSend(Contact contact) async {
     PathSelection? autoSelection;
-    final autoRotationEnabled =
-        _appSettingsService?.settings.autoRouteRotationEnabled == true;
-    if (autoRotationEnabled && contact.pathOverride == null) {
-      final maxRetries = _appSettingsService?.settings.maxMessageRetries ?? 5;
+    final settings = _appSettingsService?.settings;
+    final plan = SendAttemptPlan(
+      directRetries:
+          settings?.directRetries ?? SendAttemptPlan.defaultDirectRetries,
+      floodRetries:
+          settings?.floodRetries ?? SendAttemptPlan.defaultFloodRetries,
+      rotateRoutes:
+          settings?.autoRouteRotationEnabled == true &&
+          contact.pathOverride == null,
+    );
+    if (plan.rotateRoutes) {
       autoSelection = _selectAutoPathForAttempt(
         contact.publicKeyHex,
         attemptIndex: 0,
-        maxRetries: maxRetries,
+        directRetries: plan.floodFromAttempt ?? (1 << 30),
       );
     }
 
@@ -5565,6 +5649,25 @@ class MeshCoreConnector extends ChangeNotifier {
     }
   }
 
+  /// Sends an own channel message again as a new message (new timestamp),
+  /// so repeaters forward it even if they already saw the first copy.
+  /// Uses the channel's current flood scope, like a normal send.
+  Future<void> resendChannelMessage(
+    Channel channel,
+    ChannelMessage message,
+  ) async {
+    if (!message.isOutgoing) return;
+    final replyToId = message.replyToMessageId;
+    await sendChannelMessage(
+      channel,
+      message.fullText,
+      originalText: message.originalText,
+      translatedLanguageCode: message.translatedLanguageCode,
+      translationModelId: message.translationModelId,
+      replyTo: replyToId == null ? null : _findChannelMessageById(replyToId),
+    );
+  }
+
   Future<void> sendChannelMessage(
     Channel channel,
     String text, {
@@ -5637,6 +5740,7 @@ class MeshCoreConnector extends ChangeNotifier {
       // we continue to process it normally.
     }
 
+    final prepared = prepareChannelOutbound(channel.index, text);
     final message = ChannelMessage.outgoing(
       text,
       _selfName ?? 'Me',
@@ -5646,12 +5750,13 @@ class MeshCoreConnector extends ChangeNotifier {
       translationModelId: translationModelId,
       region: sendRegion,
       replyTo: replyTo,
+      isSmazCompressed: prepared.isSmazCompressed,
     );
     _addChannelMessage(channel.index, message);
     _pendingChannelSentQueue.add(message.messageId);
     notifyListeners();
 
-    final outboundText = prepareChannelOutboundText(channel.index, text);
+    final outboundText = prepared.text;
     // Resends reuse the timestamp, so they are the same packet: repeaters
     // that already forwarded it drop the copy and recipients see it once.
     Future<void> transmit({bool isResend = false}) =>
@@ -5855,6 +5960,35 @@ class MeshCoreConnector extends ChangeNotifier {
       );
     }
     return sentAll;
+  }
+
+  /// Sends one application [payload] as a GRP_DATA packet on [channelIndex]
+  /// with the given [dataType], flooded on the channel's region scope.
+  ///
+  /// Like [sendImageChunks] the command ACK only means the radio queued the
+  /// packet; GRP_DATA is never acknowledged end to end. Returns false when the
+  /// transport is unavailable; throws like [_sendFrameAndWaitForCommandAck].
+  Future<bool> sendChannelData({
+    required int channelIndex,
+    required int dataType,
+    required Uint8List payload,
+  }) async {
+    if (!supportsChannelData) return false;
+    var sent = false;
+    await _runScopedChannelSend(() async {
+      if (!isConnected) return;
+      await _waitForRadioQuiet(lastInboundRxTime: _lastChannelMsgRxTime);
+      await _sendFrameAndWaitForCommandAck(
+        buildSendChannelDataFrame(
+          channelIndex: channelIndex,
+          dataType: dataType,
+          payload: payload,
+          pathLen: outPathUnknown,
+        ),
+      );
+      sent = true;
+    }, region: _channelSendScope(channelIndex));
+    return sent;
   }
 
   Future<bool> _transmitImageBlobs(
@@ -6117,6 +6251,9 @@ class MeshCoreConnector extends ChangeNotifier {
     _contactsStorageFull = false;
     _contacts.removeWhere((c) => c.publicKeyHex == contact.publicKeyHex);
     _knownContactKeys.remove(contact.publicKeyHex);
+    if (_contactAddedAt.remove(contact.publicKeyHex) != null) {
+      unawaited(_contactAddedAtStore.save(_contactAddedAt));
+    }
     unawaited(updateKnownDiscovered());
     unawaited(_persistContacts());
     _conversations.remove(contact.publicKeyHex);
@@ -7805,6 +7942,9 @@ class MeshCoreConnector extends ChangeNotifier {
     );
     _contacts.removeWhere((c) => c.publicKeyHex == keyHex);
     _knownContactKeys.remove(keyHex);
+    if (_contactAddedAt.remove(keyHex) != null) {
+      unawaited(_contactAddedAtStore.save(_contactAddedAt));
+    }
     _contactsStorageFull = false;
     unawaited(updateKnownDiscovered());
     unawaited(_persistContacts());
@@ -8307,9 +8447,8 @@ class MeshCoreConnector extends ChangeNotifier {
         appLogger.warn('Received message with empty text, ignoring');
         return null;
       }
-      final decodedText = isCli
-          ? msgText
-          : (Smaz.tryDecodePrefixed(msgText) ?? msgText);
+      final smazDecoded = isCli ? null : Smaz.tryDecodePrefixed(msgText);
+      final decodedText = smazDecoded ?? msgText;
 
       final contact = _contacts.cast<Contact?>().firstWhere(
         (c) => c != null && _matchesPrefix(c.publicKey, senderPrefix),
@@ -8329,6 +8468,7 @@ class MeshCoreConnector extends ChangeNotifier {
         receivedAt: DateTime.now(),
         isOutgoing: false,
         isCli: isCli,
+        isSmazCompressed: smazDecoded != null,
         status: MessageStatus.delivered,
         pathLength: pathLength == 0xFF ? null : (pathLength & 0x3F),
         pathBytes: Uint8List(0),
@@ -8366,7 +8506,7 @@ class MeshCoreConnector extends ChangeNotifier {
   void _ensureContactSmazSettingLoaded(String contactKeyHex) {
     if (_contactSmazEnabled.containsKey(contactKeyHex)) return;
     _contactSettingsStore.loadSmazEnabled(contactKeyHex).then((enabled) {
-      if (_contactSmazEnabled[contactKeyHex] == enabled) return;
+      if (_contactSmazEnabled.containsKey(contactKeyHex)) return;
       _contactSmazEnabled[contactKeyHex] = enabled;
       notifyListeners();
     });
@@ -8375,7 +8515,7 @@ class MeshCoreConnector extends ChangeNotifier {
   void _ensureContactCyr2LatSettingLoaded(String contactKeyHex) {
     if (_contactCyr2LatEnabled.containsKey(contactKeyHex)) return;
     _contactSettingsStore.loadCyr2LatEnabled(contactKeyHex).then((enabled) {
-      if (_contactCyr2LatEnabled[contactKeyHex] == enabled) return;
+      if (_contactCyr2LatEnabled.containsKey(contactKeyHex)) return;
       _contactCyr2LatEnabled[contactKeyHex] = enabled;
       notifyListeners();
     });
@@ -8393,7 +8533,7 @@ class MeshCoreConnector extends ChangeNotifier {
   void _ensureContactCyr2LatProfileLoaded(String contactKeyHex) {
     if (_contactCyr2LatProfileId.containsKey(contactKeyHex)) return;
     _contactSettingsStore.loadCyr2LatProfileId(contactKeyHex).then((profileId) {
-      if (_contactCyr2LatProfileId[contactKeyHex] == profileId) return;
+      if (_contactCyr2LatProfileId.containsKey(contactKeyHex)) return;
       _contactCyr2LatProfileId[contactKeyHex] = profileId;
       notifyListeners();
     });
@@ -8404,7 +8544,7 @@ class MeshCoreConnector extends ChangeNotifier {
     final channelId = _slotChannelIds[channelIndex];
     if (channelId == null) return;
     _channelSettingsStore.loadCyr2LatEnabled(channelId).then((enabled) {
-      if (_channelCyr2LatEnabled[channelIndex] == enabled) return;
+      if (_channelCyr2LatEnabled.containsKey(channelIndex)) return;
       _channelCyr2LatEnabled[channelIndex] = enabled;
       notifyListeners();
     });
@@ -8415,7 +8555,7 @@ class MeshCoreConnector extends ChangeNotifier {
     final channelId = _slotChannelIds[channelIndex];
     if (channelId == null) return;
     _channelSettingsStore.loadCyr2LatProfileId(channelId).then((profileId) {
-      if (_channelCyr2LatProfileId[channelIndex] == profileId) return;
+      if (_channelCyr2LatProfileId.containsKey(channelIndex)) return;
       _channelCyr2LatProfileId[channelIndex] = profileId;
       notifyListeners();
     });
@@ -8431,12 +8571,12 @@ class MeshCoreConnector extends ChangeNotifier {
     String? profileId,
   ) async {
     if (_channelCyr2LatProfileId[channelIndex] == profileId) return;
-    for (final slot in _slotsSharingChannel(channelIndex)) {
-      _channelCyr2LatProfileId[slot] = profileId;
-    }
     final channelId = _channelIdForSlot(channelIndex);
     if (channelId != null) {
       await _channelSettingsStore.saveCyr2LatProfileId(channelId, profileId);
+    }
+    for (final slot in _slotsSharingChannel(channelIndex)) {
+      _channelCyr2LatProfileId[slot] = profileId;
     }
     notifyListeners();
   }
@@ -8451,14 +8591,20 @@ class MeshCoreConnector extends ChangeNotifier {
     String? profileId,
   ) async {
     if (_contactCyr2LatProfileId[contactKeyHex] == profileId) return;
-    _contactCyr2LatProfileId[contactKeyHex] = profileId;
     await _contactSettingsStore.saveCyr2LatProfileId(contactKeyHex, profileId);
+    _contactCyr2LatProfileId[contactKeyHex] = profileId;
     notifyListeners();
   }
 
   /// Prepares contact outbound text by applying SMAZ encoding if enabled.
   /// This should be used to transform text before computing ACK hashes.
-  String prepareContactOutboundText(Contact contact, String text) {
+  String prepareContactOutboundText(Contact contact, String text) =>
+      prepareContactOutbound(contact, text).text;
+
+  ({String text, bool isSmazCompressed}) prepareContactOutbound(
+    Contact contact,
+    String text,
+  ) {
     final trimmed = text.trim();
     final isStructuredPayload =
         trimmed.startsWith('g:') ||
@@ -8466,7 +8612,8 @@ class MeshCoreConnector extends ChangeNotifier {
         trimmed.startsWith('V1|');
     if (!isStructuredPayload) {
       if (isContactSmazEnabled(contact.publicKeyHex)) {
-        return Smaz.encodeIfSmaller(text);
+        final encoded = Smaz.encodeIfSmaller(text);
+        return (text: encoded, isSmazCompressed: encoded != text);
       } else if (isContactCyr2LatEnabled(contact.publicKeyHex)) {
         final profileId = getContactCyr2LatProfileId(contact.publicKeyHex);
         final profile = profileId != null && _appSettingsService != null
@@ -8482,19 +8629,26 @@ class MeshCoreConnector extends ChangeNotifier {
             Cyr2Lat.setCharMap(globalProfile.charMap);
           }
         }
-        return Cyr2Lat.encode(text);
+        return (text: Cyr2Lat.encode(text), isSmazCompressed: false);
       }
     }
-    return text;
+    return (text: text, isSmazCompressed: false);
   }
 
-  String prepareChannelOutboundText(int channelIndex, String text) {
+  String prepareChannelOutboundText(int channelIndex, String text) =>
+      prepareChannelOutbound(channelIndex, text).text;
+
+  ({String text, bool isSmazCompressed}) prepareChannelOutbound(
+    int channelIndex,
+    String text,
+  ) {
     final trimmed = text.trim();
     final isStructuredPayload =
         trimmed.startsWith('g:') || trimmed.startsWith('m:');
     if (!isStructuredPayload) {
       if (isChannelSmazEnabled(channelIndex)) {
-        return Smaz.encodeIfSmaller(text);
+        final encoded = Smaz.encodeIfSmaller(text);
+        return (text: encoded, isSmazCompressed: encoded != text);
       } else if (isChannelCyr2LatEnabled(channelIndex)) {
         final profileId = getChannelCyr2LatProfileId(channelIndex);
         final profile = profileId != null && _appSettingsService != null
@@ -8510,10 +8664,10 @@ class MeshCoreConnector extends ChangeNotifier {
             Cyr2Lat.setCharMap(globalProfile.charMap);
           }
         }
-        return Cyr2Lat.encode(text);
+        return (text: Cyr2Lat.encode(text), isSmazCompressed: false);
       }
     }
-    return text;
+    return (text: text, isSmazCompressed: false);
   }
 
   // Falls back to the cached channel list, which stays populated while a
@@ -8701,8 +8855,8 @@ class MeshCoreConnector extends ChangeNotifier {
 
           final text = decrypted.readCString();
           final parsed = _splitSenderText(text);
-          final decodedText =
-              Smaz.tryDecodePrefixed(parsed.text) ?? parsed.text;
+          final smazDecoded = Smaz.tryDecodePrefixed(parsed.text);
+          final decodedText = smazDecoded ?? parsed.text;
           if (_shouldDropSelfChannelMessage(
             parsed.senderName,
             packet.pathBytes,
@@ -8732,6 +8886,7 @@ class MeshCoreConnector extends ChangeNotifier {
             timestamp: DateTime.fromMillisecondsSinceEpoch(timestampRaw * 1000),
             receivedAt: DateTime.now(),
             isOutgoing: false,
+            isSmazCompressed: smazDecoded != null,
             status: ChannelMessageStatus.sent,
             pathLength: packet.isFlood ? packet.hopCount : 0,
             pathHashWidth: packet.pathHashWidth,
@@ -9223,8 +9378,13 @@ class MeshCoreConnector extends ChangeNotifier {
     }
 
     messages.add(message);
-    if (messages.length > _messageWindowSize) {
-      final trimCount = messages.length - _messageWindowSize;
+    // The open chat keeps the older pages its reader scrolled back to;
+    // trimming them would pull the history out from under the reader.
+    final windowSize = pubKeyHex == _activeContactKey
+        ? MessageStore.maxStoredMessages
+        : _messageWindowSize;
+    if (messages.length > windowSize) {
+      final trimCount = messages.length - windowSize;
       _messageStore.archive(pubKeyHex, messages.sublist(0, trimCount));
       messages.removeRange(0, trimCount);
     }
@@ -9549,6 +9709,7 @@ class MeshCoreConnector extends ChangeNotifier {
           timestamp: message.timestamp,
           receivedAt: message.receivedAt,
           isOutgoing: message.isOutgoing,
+          isSmazCompressed: message.isSmazCompressed,
           status: message.status,
           repeats: message.repeats,
           repeatCount: message.repeatCount,
@@ -9597,6 +9758,8 @@ class MeshCoreConnector extends ChangeNotifier {
           existing.status == ChannelMessageStatus.pending;
       messages[existingIndex] = existing.copyWith(
         repeatCount: newRepeatCount,
+        isSmazCompressed:
+            existing.isSmazCompressed || processedMessage.isSmazCompressed,
         pathLength: mergedPathLength,
         pathHashWidth: existing.pathHashWidth ?? processedMessage.pathHashWidth,
         pathBytes: mergedPathBytes,
@@ -9896,6 +10059,7 @@ class MeshCoreConnector extends ChangeNotifier {
     _channelRegionStore.setPublicKeyHex = keyHex;
     _contactSettingsStore.setPublicKeyHex = keyHex;
     _contactStore.setPublicKeyHex = keyHex;
+    _contactAddedAtStore.setPublicKeyHex = keyHex;
     _channelStore.setPublicKeyHex = keyHex;
     _unreadStore.setPublicKeyHex = keyHex;
     _discoveryContactStore.setPublicKeyHex = keyHex;
